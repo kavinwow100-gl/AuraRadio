@@ -1,0 +1,57 @@
+workflows:
+  auraradio-ios-ipa:
+    name: Build AuraRadio iOS IPA (Unsigned)
+    instance_type: mac_mini_m2
+    max_build_duration: 30
+    environment:
+      xcode: latest
+    scripts:
+      - name: Show Xcode & SDK info
+        script: |
+          xcodebuild -version
+          xcrun --sdk iphoneos --show-sdk-version
+
+      - name: Install XcodeGen and generate project
+        script: |
+          if ! command -v xcodegen >/dev/null 2>&1; then
+            HOMEBREW_NO_AUTO_UPDATE=1 brew install xcodegen
+          fi
+          xcodegen generate
+          ls -la AuraRadio.xcodeproj
+
+      - name: Build unsigned Release .app for iPhone (iOS)
+        script: |
+          xcodebuild \
+            -project AuraRadio.xcodeproj \
+            -scheme AuraRadio \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGNING_ALLOWED=NO \
+            clean build
+
+      - name: Package AuraRadio-iOS.ipa
+        script: |
+          APP_PATH="build/Build/Products/Release-iphoneos/AuraRadio.app"
+          if [ ! -d "$APP_PATH" ]; then
+            echo "ERROR: Built .app not found at $APP_PATH"
+            exit 1
+          fi
+          if [ ! -f "$APP_PATH/stations.json" ]; then
+            echo "ERROR: stations.json not bundled in AuraRadio.app"
+            exit 1
+          fi
+
+          rm -rf dist build/ios/ipa
+          mkdir -p dist/Payload build/ios/ipa
+          cp -R "$APP_PATH" dist/Payload/
+          (cd dist && zip -r -y ../build/ios/ipa/AuraRadio-iOS.ipa Payload >/dev/null)
+
+          echo "✅ Built IPA successfully:"
+          ls -lh build/ios/ipa/AuraRadio-iOS.ipa
+          ls -lh "$APP_PATH/stations.json"
+    artifacts:
+      - build/ios/ipa/*.ipa
