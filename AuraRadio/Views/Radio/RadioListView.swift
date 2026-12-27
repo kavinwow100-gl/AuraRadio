@@ -1,0 +1,269 @@
+import SwiftUI
+import UIKit
+
+struct RadioListView: View {
+    @EnvironmentObject var repository: StationRepository
+    @EnvironmentObject var player: AudioPlayerManager
+    @EnvironmentObject var themeManager: ThemeManager
+
+    @State private var selectedCategory: String? = nil
+    @State private var searchText: String = ""
+
+    private var theme: AppTheme { themeManager.current }
+
+    private var filteredStations: [RadioStation] {
+        repository.stations(for: selectedCategory, searchText: searchText)
+    }
+
+    var body: some View {
+        VStack(spacing: 12) {
+            // Search bar
+            HStack(spacing: 8) {
+                Image(systemName: "magnifyingglass")
+                    .foregroundColor(theme.secondaryText)
+
+                TextField("搜索 663 个电台或分类（如 音乐、交通、CCTV）", text: $searchText)
+                    .font(.subheadline)
+                    .foregroundColor(theme.primaryText)
+                    .submitLabel(.search)
+                    .autocorrectionDisabled()
+
+                if !searchText.isEmpty {
+                    Button {
+                        searchText = ""
+                    } label: {
+                        Image(systemName: "xmark.circle.fill")
+                            .foregroundColor(theme.secondaryText)
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+            .padding(.horizontal, 12)
+            .padding(.vertical, 10)
+            .background(
+                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                    .fill(theme.cardBackground)
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                    .stroke(theme.cardBorder, lineWidth: 1)
+            )
+            .padding(.horizontal, 16)
+
+            // Horizontal category capsules (16 categories + All + Random)
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 8) {
+                    categoryChip(
+                        title: "全部",
+                        count: repository.allStations.count,
+                        icon: "dot.radiowaves.left.and.right",
+                        isSelected: selectedCategory == nil
+                    ) {
+                        selectedCategory = nil
+                    }
+
+                    Button {
+                        player.playRandomStation()
+                        let gen = UIImpactFeedbackGenerator(style: .light)
+                        gen.impactOccurred()
+                    } label: {
+                        HStack(spacing: 5) {
+                            Image(systemName: "dice.fill")
+                                .font(.caption)
+                            Text("随心听")
+                                .font(.caption.weight(.semibold))
+                        }
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 8)
+                        .background(theme.secondaryAccent.opacity(0.22))
+                        .foregroundColor(theme == .ghibli ? theme.primaryText : theme.secondaryAccent)
+                        .clipShape(Capsule())
+                        .overlay(
+                            Capsule().stroke(theme.secondaryAccent.opacity(0.45), lineWidth: 1)
+                        )
+                    }
+                    .buttonStyle(.plain)
+
+                    ForEach(repository.categories) { cat in
+                        categoryChip(
+                            title: cat.name,
+                            count: cat.stations.count,
+                            icon: cat.sfSymbol,
+                            isSelected: selectedCategory == cat.name
+                        ) {
+                            selectedCategory = cat.name
+                        }
+                    }
+                }
+                .padding(.horizontal, 16)
+            }
+
+            // Load error or Station List
+            if let error = repository.loadError {
+                VStack(spacing: 10) {
+                    Image(systemName: "exclamationmark.triangle")
+                        .font(.largeTitle)
+                        .foregroundColor(.orange)
+                    Text(error)
+                        .font(.subheadline)
+                        .foregroundColor(theme.primaryText)
+                        .multilineTextAlignment(.center)
+                }
+                .padding(32)
+                Spacer()
+            } else if filteredStations.isEmpty {
+                VStack(spacing: 10) {
+                    Spacer()
+                    Image(systemName: "magnifyingglass")
+                        .font(.system(size: 36))
+                        .foregroundColor(theme.secondaryText)
+                    Text("没有找到匹配「\(searchText)」的电台")
+                        .font(.subheadline)
+                        .foregroundColor(theme.secondaryText)
+                    Button("清空搜索") {
+                        searchText = ""
+                        selectedCategory = nil
+                    }
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundColor(theme.accent)
+                    Spacer()
+                }
+            } else {
+                ScrollView {
+                    LazyVStack(spacing: 9) {
+                        ForEach(filteredStations) { station in
+                            StationRowCard(
+                                station: station,
+                                isCurrent: player.currentStation?.id == station.id,
+                                isPlaying: player.currentStation?.id == station.id && player.state == .playing,
+                                isLoading: player.currentStation?.id == station.id && player.state == .loading,
+                                isFavorite: repository.isFavorite(station),
+                                theme: theme,
+                                onPlay: {
+                                    if player.currentStation?.id == station.id {
+                                        player.togglePlayPause()
+                                    } else {
+                                        player.playStation(station, in: filteredStations)
+                                    }
+                                },
+                                onToggleFavorite: {
+                                    repository.toggleFavorite(station)
+                                    let gen = UIImpactFeedbackGenerator(style: .light)
+                                    gen.impactOccurred()
+                                }
+                            )
+                        }
+                    }
+                    .padding(.horizontal, 16)
+                    .padding(.top, 2)
+                    .padding(.bottom, 155)
+                }
+            }
+        }
+    }
+
+    private func categoryChip(
+        title: String,
+        count: Int,
+        icon: String,
+        isSelected: Bool,
+        action: @escaping () -> Void
+    ) -> some View {
+        Button(action: action) {
+            HStack(spacing: 5) {
+                Image(systemName: icon)
+                    .font(.caption)
+                Text(title)
+                    .font(.caption.weight(.semibold))
+                Text("\(count)")
+                    .font(.system(size: 10, weight: .medium, design: .monospaced))
+                    .opacity(0.75)
+            }
+            .padding(.horizontal, 12)
+            .padding(.vertical, 8)
+            .background(isSelected ? theme.accent : theme.cardBackground)
+            .foregroundColor(isSelected ? .white : theme.primaryText)
+            .clipShape(Capsule())
+            .overlay(
+                Capsule().stroke(isSelected ? theme.accent : theme.cardBorder, lineWidth: 1)
+            )
+        }
+        .buttonStyle(.plain)
+    }
+}
+
+struct StationRowCard: View {
+    let station: RadioStation
+    let isCurrent: Bool
+    let isPlaying: Bool
+    let isLoading: Bool
+    let isFavorite: Bool
+    let theme: AppTheme
+    let onPlay: () -> Void
+    let onToggleFavorite: () -> Void
+
+    var body: some View {
+        HStack(spacing: 12) {
+            ZStack {
+                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    .fill(isCurrent ? theme.accent : theme.accent.opacity(0.14))
+                    .frame(width: 42, height: 42)
+
+                if isLoading {
+                    ProgressView()
+                        .tint(.white)
+                        .scaleEffect(0.8)
+                } else if isPlaying {
+                    LiveWaveBars(color: .white, isAnimating: true)
+                } else {
+                    Image(systemName: isCurrent ? "pause.fill" : "radio")
+                        .font(.system(size: 16, weight: .semibold))
+                        .foregroundColor(isCurrent ? .white : theme.accent)
+                }
+            }
+
+            VStack(alignment: .leading, spacing: 3) {
+                Text(station.name)
+                    .font(.system(.subheadline, design: theme.titleDesign).weight(isCurrent ? .bold : .medium))
+                    .foregroundColor(isCurrent ? theme.accent : theme.primaryText)
+                    .lineLimit(1)
+
+                HStack(spacing: 6) {
+                    Text(station.category)
+                        .font(.caption2)
+                        .foregroundColor(theme.secondaryText)
+
+                    Text("·")
+                        .font(.caption2)
+                        .foregroundColor(theme.secondaryText.opacity(0.6))
+
+                    Text(station.badgeText)
+                        .font(.system(size: 10, weight: .semibold, design: .monospaced))
+                        .foregroundColor(station.isHTTPS ? theme.secondaryAccent : theme.secondaryText)
+                }
+            }
+
+            Spacer(minLength: 6)
+
+            Button(action: onToggleFavorite) {
+                Image(systemName: isFavorite ? "heart.fill" : "heart")
+                    .font(.system(size: 17))
+                    .foregroundColor(isFavorite ? theme.accent : theme.secondaryText.opacity(0.65))
+                    .frame(width: 36, height: 36)
+            }
+            .buttonStyle(.plain)
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 10)
+        .background(
+            RoundedRectangle(cornerRadius: 16, style: .continuous)
+                .fill(isCurrent ? theme.activeCardBackground : theme.cardBackground)
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 16, style: .continuous)
+                .stroke(isCurrent ? theme.accent.opacity(0.65) : theme.cardBorder, lineWidth: isCurrent ? 1.4 : 1)
+        )
+        .contentShape(Rectangle())
+        .onTapGesture(perform: onPlay)
+    }
+}
