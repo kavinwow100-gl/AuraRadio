@@ -13,3 +13,6 @@ xcuserdata/
 # SwiftPM / Misc
 .swiftpm/
 .build/
+
+# Local raw source backup (not needed by iOS app)
+MINI4732_stations_sanitized.txt
