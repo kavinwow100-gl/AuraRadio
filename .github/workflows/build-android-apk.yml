@@ -1,0 +1,68 @@
+name: Build Android APK (AuraRadio K80 Pro)
+
+on:
+  push:
+    branches:
+      - main
+      - master
+    paths:
+      - 'android/**'
+      - 'stations.json'
+      - '.github/workflows/build-android-apk.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: build-android-apk-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-apk:
+    name: Build Signed Android APK on Linux (Fast)
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Sync stations.json into Android assets
+        run: |
+          mkdir -p android/app/src/main/assets
+          cp -f stations.json android/app/src/main/assets/stations.json
+          ls -lh android/app/src/main/assets/stations.json
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Set up Gradle 8.9
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
+      - name: Build Android Release APK
+        working-directory: android
+        run: |
+          gradle assembleRelease --stacktrace
+
+      - name: Package & verify AuraRadio-K80Pro.apk
+        run: |
+          APK_SRC="android/app/build/outputs/apk/release/app-release.apk"
+          if [ ! -f "$APK_SRC" ]; then
+            echo "ERROR: APK not found at $APK_SRC"
+            find android/app/build/outputs -type f
+            exit 1
+          fi
+          mkdir -p dist-android
+          cp "$APK_SRC" dist-android/AuraRadio-K80Pro.apk
+          unzip -l dist-android/AuraRadio-K80Pro.apk | grep "assets/stations.json"
+          echo "✅ Built Android APK successfully:"
+          ls -lh dist-android/AuraRadio-K80Pro.apk
+
+      - name: Upload AuraRadio-K80Pro.apk artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: AuraRadio-K80Pro-APK
+          path: dist-android/AuraRadio-K80Pro.apk
+          retention-days: 30

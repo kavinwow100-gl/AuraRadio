@@ -5,6 +5,11 @@ on:
     branches:
       - main
       - master
+    paths:
+      - 'AuraRadio/**'
+      - 'project.yml'
+      - 'stations.json'
+      - '.github/workflows/build-ipa.yml'
   workflow_dispatch:
     inputs:
       runner:

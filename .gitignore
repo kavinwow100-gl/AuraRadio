@@ -14,5 +14,14 @@ xcuserdata/
 .swiftpm/
 .build/
 
+# Android / Gradle
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+*.apk
+*.aab
+dist-android/
+
 # Local raw source backup (not needed by iOS app)
 MINI4732_stations_sanitized.txt
