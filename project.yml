@@ -28,8 +28,6 @@ targets:
           - Info.plist
       - path: stations.json
         buildPhase: resources
-    info:
-      path: AuraRadio/Info.plist
     settings:
       base:
         PRODUCT_NAME: AuraRadio

@@ -45,6 +45,12 @@ workflows:
             exit 1
           fi
 
+          echo "Verifying Info.plist background audio & ATS keys..."
+          /usr/libexec/PlistBuddy -c "Print :UIBackgroundModes" "$APP_PATH/Info.plist" | grep -q "audio"
+          /usr/libexec/PlistBuddy -c "Print :NSAppTransportSecurity:NSAllowsArbitraryLoads" "$APP_PATH/Info.plist" | grep -qi "true"
+          /usr/libexec/PlistBuddy -c "Print :CFBundleDisplayName" "$APP_PATH/Info.plist"
+          echo "✅ Verified UIBackgroundModes=audio & NSAllowsArbitraryLoads=true"
+
           rm -rf dist build/ios/ipa
           mkdir -p dist/Payload build/ios/ipa
           cp -R "$APP_PATH" dist/Payload/

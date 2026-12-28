@@ -217,6 +217,8 @@ final class AudioPlayerManager: NSObject, ObservableObject {
 
         let player = AVPlayer(playerItem: item)
         player.automaticallyWaitsToMinimizeStalling = true
+        player.allowsExternalPlayback = true
+        player.preventsDisplaySleepDuringVideoPlayback = false
         player.volume = 1.0
         avPlayer = player
 
@@ -601,6 +603,9 @@ final class AudioPlayerManager: NSObject, ObservableObject {
     }
 
     private func observeSystemAudioNotifications() {
+        DispatchQueue.main.async {
+            UIApplication.shared.beginReceivingRemoteControlEvents()
+        }
         NotificationCenter.default.addObserver(
             self,
             selector: #selector(handleAudioInterruption(_:)),

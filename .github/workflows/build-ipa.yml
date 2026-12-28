@@ -80,6 +80,11 @@ jobs:
             exit 1
           fi
 
+          echo "Verifying Info.plist background audio & ATS keys..."
+          /usr/libexec/PlistBuddy -c "Print :UIBackgroundModes" "$APP_PATH/Info.plist" | grep -q "audio"
+          /usr/libexec/PlistBuddy -c "Print :NSAppTransportSecurity:NSAllowsArbitraryLoads" "$APP_PATH/Info.plist" | grep -qi "true"
+          echo "✅ Verified UIBackgroundModes=audio & NSAllowsArbitraryLoads=true"
+
           rm -rf dist AuraRadio-iOS.ipa
           mkdir -p dist/Payload
           cp -R "$APP_PATH" dist/Payload/
