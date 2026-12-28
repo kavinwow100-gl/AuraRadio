@@ -31,11 +31,15 @@ import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.BatteryChargingFull
 import androidx.compose.material.icons.rounded.Bedtime
 import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.CleaningServices
+import androidx.compose.material.icons.rounded.DeleteSweep
 import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.LocalFireDepartment
 import androidx.compose.material.icons.rounded.NightsStay
 import androidx.compose.material.icons.rounded.RadioButtonUnchecked
 import androidx.compose.material.icons.rounded.RestartAlt
+import androidx.compose.material.icons.rounded.Restore
+import androidx.compose.material.icons.rounded.StopCircle
 import androidx.compose.material.icons.rounded.SwapVert
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.VerticalAlignTop
@@ -48,6 +52,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
@@ -79,6 +84,9 @@ import com.auraradio.android.playback.AmbientUiState
 import com.auraradio.android.playback.EqPreset
 import com.auraradio.android.playback.EqUiState
 import com.auraradio.android.playback.ReverbMode
+import com.auraradio.android.playback.StationScanState
+import com.auraradio.android.model.RadioStation
+import androidx.compose.runtime.mutableStateOf
 import kotlin.math.roundToInt
 
 fun AppTheme.iconVector(): ImageVector = when (this) {
@@ -739,6 +747,261 @@ fun CategoryOrderSheet(
                 Text("完成", color = Color.White, fontWeight = FontWeight.Bold)
             }
             Spacer(modifier = Modifier.height(6.dp))
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun StationScannerSheet(
+    theme: AppTheme,
+    currentCategoryKey: String,
+    currentCategoryStations: List<RadioStation>,
+    allStations: List<RadioStation>,
+    removedCount: Int,
+    scanState: StationScanState,
+    onStartScan: (List<RadioStation>) -> Unit,
+    onStopScan: () -> Unit,
+    onCleanFailed: (Set<String>) -> Unit,
+    onRestoreAll: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val bgColor = if (theme.isDark) Color(0xFF141822) else Color(0xFFFFFCF5)
+    val cardColor = if (theme.isDark) Color(0xFF1D2332) else Color(0xFFF3EFE4)
+    val textPrimary = if (theme.isDark) Color.White else Color(0xFF1D2B24)
+    val textSecondary = if (theme.isDark) Color(0xFFA0AEC0) else Color(0xFF5A6B62)
+
+    var scanAll by remember { mutableStateOf(false) }
+    var notice by remember { mutableStateOf<String?>(null) }
+    val targetList = if (scanAll) allStations else currentCategoryStations
+
+    ModalBottomSheet(
+        onDismissRequest = {
+            onStopScan()
+            onDismiss()
+        },
+        sheetState = sheetState,
+        containerColor = bgColor
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .navigationBarsPadding()
+                .padding(horizontal = 18.dp, vertical = 6.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Rounded.CleaningServices, contentDescription = null, tint = theme.accent)
+                Spacer(modifier = Modifier.width(8.dp))
+                Text("电台扫描与清理", fontSize = 19.sp, fontWeight = FontWeight.Bold, color = textPrimary)
+            }
+            Text(
+                text = "并发检测电台连通性，不打断当前播放。可按当前分类快速体检，或扫描全部电台并一键清理失效台。",
+                fontSize = 12.sp,
+                color = textSecondary
+            )
+
+            // Scope toggle
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(if (!scanAll) theme.accent else cardColor)
+                        .clickable(enabled = !scanState.isScanning) { scanAll = false }
+                        .padding(vertical = 10.dp, horizontal = 8.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = "当前「$currentCategoryKey」(${currentCategoryStations.size})",
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = if (!scanAll) Color.White else textPrimary,
+                        maxLines = 1
+                    )
+                }
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(if (scanAll) theme.accent else cardColor)
+                        .clickable(enabled = !scanState.isScanning) { scanAll = true }
+                        .padding(vertical = 10.dp, horizontal = 8.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = "全部电台 (${allStations.size})",
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = if (scanAll) Color.White else textPrimary,
+                        maxLines = 1
+                    )
+                }
+            }
+
+            if (scanState.isScanning) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(cardColor)
+                        .padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    val progress = if (scanState.totalCount > 0) {
+                        scanState.scannedCount.toFloat() / scanState.totalCount.toFloat()
+                    } else 0f
+                    LinearProgressIndicator(
+                        progress = { progress },
+                        modifier = Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(4.dp)),
+                        color = theme.accent
+                    )
+                    Row(modifier = Modifier.fillMaxWidth()) {
+                        Text("已扫 ${scanState.scannedCount} / ${scanState.totalCount}", fontSize = 12.sp, color = textPrimary)
+                        Spacer(modifier = Modifier.weight(1f))
+                        Text("可用 ${scanState.reachableCount}", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color(0xFF4ADE80))
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text("失效 ${scanState.failedResults.size}", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color(0xFFFF5A5F))
+                    }
+                    Button(
+                        onClick = onStopScan,
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFE53935)),
+                        shape = RoundedCornerShape(12.dp)
+                    ) {
+                        Icon(Icons.Rounded.StopCircle, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("停止扫描", color = Color.White, fontWeight = FontWeight.Bold)
+                    }
+                }
+            } else {
+                Button(
+                    onClick = {
+                        notice = null
+                        onStartScan(targetList)
+                    },
+                    enabled = targetList.isNotEmpty(),
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = ButtonDefaults.buttonColors(containerColor = theme.accent),
+                    shape = RoundedCornerShape(12.dp)
+                ) {
+                    Text("开始扫描 ${targetList.size} 个电台", color = Color.White, fontWeight = FontWeight.Bold)
+                }
+            }
+
+            if (notice != null) {
+                Text(
+                    text = notice!!,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = Color(0xFF4ADE80),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(Color(0xFF4ADE80).copy(alpha = 0.14f))
+                        .padding(12.dp)
+                )
+            }
+
+            if (scanState.failedResults.isNotEmpty()) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(cardColor)
+                        .padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text("检测到 ${scanState.failedResults.size} 个失效电台", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Color(0xFFFF5A5F))
+                    if (!scanState.isScanning) {
+                        Button(
+                            onClick = {
+                                val ids = scanState.failedResults.map { it.station.id }.toSet()
+                                onCleanFailed(ids)
+                                notice = "已一键清理 ${ids.size} 个失效电台"
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFE53935)),
+                            shape = RoundedCornerShape(12.dp)
+                        ) {
+                            Icon(Icons.Rounded.DeleteSweep, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text("一键清理这 ${scanState.failedResults.size} 个失效电台", color = Color.White, fontWeight = FontWeight.Bold)
+                        }
+                    }
+
+                    scanState.failedResults.take(40).forEach { fail ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(fail.station.name, fontSize = 13.sp, fontWeight = FontWeight.Medium, color = textPrimary, maxLines = 1)
+                                Text(fail.station.category, fontSize = 11.sp, color = textSecondary)
+                            }
+                            Text(
+                                text = fail.reason,
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = Color(0xFFFF5A5F),
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(50))
+                                    .background(Color(0xFFFF5A5F).copy(alpha = 0.14f))
+                                    .padding(horizontal = 8.dp, vertical = 3.dp)
+                            )
+                        }
+                    }
+                    if (scanState.failedResults.size > 40) {
+                        Text("... 另有 ${scanState.failedResults.size - 40} 个失效台将一并清理", fontSize = 11.sp, color = textSecondary)
+                    }
+                }
+            } else if (scanState.completedNormally && scanState.totalCount > 0 && notice == null) {
+                Text(
+                    text = "本次扫描的 ${scanState.reachableCount} 个电台全部可用！",
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = Color(0xFF4ADE80),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(Color(0xFF4ADE80).copy(alpha = 0.14f))
+                        .padding(12.dp)
+                )
+            }
+
+            if (removedCount > 0) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(cardColor)
+                        .padding(horizontal = 14.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text("已清理 $removedCount 个失效电台", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = textPrimary)
+                        Text("如因临时断网误判，可随时恢复", fontSize = 11.sp, color = textSecondary)
+                    }
+                    OutlinedButton(
+                        onClick = {
+                            onRestoreAll()
+                            notice = "已恢复全部已清理的电台"
+                        },
+                        shape = RoundedCornerShape(10.dp)
+                    ) {
+                        Icon(Icons.Rounded.Restore, contentDescription = null, tint = theme.accent, modifier = Modifier.size(16.dp))
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text("全部恢复", color = theme.accent, fontSize = 12.sp)
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(8.dp))
         }
     }
 }

@@ -7,15 +7,22 @@ final class StationRepository: ObservableObject {
     @Published private(set) var favoriteIDs: Set<String> = []
     @Published private(set) var recentIDs: [String] = []
     @Published private(set) var categoryOrder: [String] = []
+    @Published private(set) var removedStationIDs: Set<String> = []
     @Published private(set) var loadError: String?
 
     static let allCategoryKey = "全部"
 
     private let favoritesKey = "auraradio.favorites.v1"
     private let recentsKey = "auraradio.recents.v1"
-    private let categoryOrderKey = "auraradio.categoryOrder.v1"
+    private let categoryOrderKey = "auraradio.categoryOrder.v2"
+    private let removedStationsKey = "auraradio.removedStations.v1"
+    private var rawCategories: [StationCategory] = []
     private var stationMap: [String: RadioStation] = [:]
     private var defaultCategoryOrder: [String] = []
+
+    var removedCount: Int {
+        removedStationIDs.count
+    }
 
     init() {
         loadSavedLists()
@@ -101,12 +108,28 @@ final class StationRepository: ObservableObject {
         UserDefaults.standard.set(defaultCategoryOrder, forKey: categoryOrderKey)
     }
 
+    func removeStations(_ ids: Set<String>) {
+        guard !ids.isEmpty else { return }
+        removedStationIDs.formUnion(ids)
+        UserDefaults.standard.set(Array(removedStationIDs), forKey: removedStationsKey)
+        rebuildActiveCollections()
+    }
+
+    func restoreAllRemovedStations() {
+        removedStationIDs.removeAll()
+        UserDefaults.standard.removeObject(forKey: removedStationsKey)
+        rebuildActiveCollections()
+    }
+
     private func loadSavedLists() {
         if let savedFavs = UserDefaults.standard.stringArray(forKey: favoritesKey) {
             favoriteIDs = Set(savedFavs)
         }
         if let savedRecents = UserDefaults.standard.stringArray(forKey: recentsKey) {
             recentIDs = savedRecents
+        }
+        if let savedRemoved = UserDefaults.standard.stringArray(forKey: removedStationsKey) {
+            removedStationIDs = Set(savedRemoved)
         }
     }
 
@@ -145,15 +168,27 @@ final class StationRepository: ObservableObject {
                 builtCategories.append(StationCategory(id: rawCat.name, name: rawCat.name, stations: catStations))
             }
 
-            self.categories = builtCategories
-            self.allStations = flat
+            self.rawCategories = builtCategories
             self.stationMap = map
             self.defaultCategoryOrder = [Self.allCategoryKey] + builtCategories.map { $0.name }
             self.categoryOrder = reconcileCategoryOrder(defaultOrder: self.defaultCategoryOrder)
+            self.rebuildActiveCollections()
             self.loadError = nil
         } catch {
             loadError = "电台列表解析失败：\(error.localizedDescription)"
         }
+    }
+
+    private func rebuildActiveCollections() {
+        var filteredCategories: [StationCategory] = []
+        var flat: [RadioStation] = []
+        for cat in rawCategories {
+            let kept = cat.stations.filter { !removedStationIDs.contains($0.id) }
+            filteredCategories.append(StationCategory(id: cat.id, name: cat.name, stations: kept))
+            flat.append(contentsOf: kept)
+        }
+        self.categories = filteredCategories
+        self.allStations = flat
     }
 
     private func reconcileCategoryOrder(defaultOrder: [String]) -> [String] {

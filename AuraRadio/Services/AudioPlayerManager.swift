@@ -137,7 +137,7 @@ final class AudioPlayerManager: NSObject, ObservableObject {
 
     var currentSubtitle: String {
         switch source {
-        case .none: return "663 个电台 · 支持离线 MP3/FLAC"
+        case .none: return "全球 1850+ 电台 · 支持离线 MP3/FLAC"
         case .radio(let station):
             if let live = liveStreamTitle, !live.isEmpty {
                 return "\(station.category) · \(live)"

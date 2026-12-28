@@ -47,6 +47,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.auraradio.android.data.StationRepository
 import com.auraradio.android.model.AppTheme
 import com.auraradio.android.model.RootTab
 import com.auraradio.android.playback.AmbientSoundscape
@@ -56,6 +57,7 @@ import com.auraradio.android.ui.components.EqualizerSheet
 import com.auraradio.android.ui.components.MiniPlayerBar
 import com.auraradio.android.ui.components.NowPlayingDialog
 import com.auraradio.android.ui.components.SleepTimerSheet
+import com.auraradio.android.ui.components.StationScannerSheet
 import com.auraradio.android.ui.components.ThemeBackdrop
 import com.auraradio.android.ui.components.ThemePickerSheet
 import com.auraradio.android.ui.components.iconVector
@@ -68,6 +70,9 @@ import com.auraradio.android.viewmodel.RadioViewModel
 @Composable
 fun AuraRadioApp(viewModel: RadioViewModel) {
     val theme by viewModel.theme.collectAsState()
+    val categories by viewModel.categories.collectAsState()
+    val allStations by viewModel.allStations.collectAsState()
+    val removedStationIds by viewModel.removedStationIds.collectAsState()
     val favoriteIds by viewModel.favoriteIds.collectAsState()
     val recentIds by viewModel.recentIds.collectAsState()
     val categoryOrder by viewModel.categoryOrder.collectAsState()
@@ -77,16 +82,19 @@ fun AuraRadioApp(viewModel: RadioViewModel) {
     val playback by viewModel.playback.collectAsState()
     val eqState by viewModel.eqState.collectAsState()
     val ambientState by viewModel.ambientState.collectAsState()
+    val scanState by viewModel.scanState.collectAsState()
 
     var selectedTab by rememberSaveable { mutableStateOf(RootTab.RADIO) }
+    var selectedCategoryKey by rememberSaveable { mutableStateOf(StationRepository.ALL_CATEGORY_KEY) }
     var showNowPlaying by remember { mutableStateOf(false) }
     var showThemePicker by remember { mutableStateOf(false) }
     var showEqualizer by remember { mutableStateOf(false) }
     var showSleepTimer by remember { mutableStateOf(false) }
     var showCategoryOrder by remember { mutableStateOf(false) }
+    var showScanner by remember { mutableStateOf(false) }
 
-    val favoriteStations = remember(favoriteIds) { viewModel.favoriteStations() }
-    val recentStations = remember(recentIds) { viewModel.recentStations() }
+    val favoriteStations = remember(favoriteIds, allStations) { viewModel.favoriteStations() }
+    val recentStations = remember(recentIds, removedStationIds) { viewModel.recentStations() }
 
     val filePickerLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenMultipleDocuments()
@@ -223,9 +231,11 @@ fun AuraRadioApp(viewModel: RadioViewModel) {
                 when (selectedTab) {
                     RootTab.RADIO -> RadioListScreen(
                         theme = theme,
-                        categories = viewModel.categories,
-                        allStations = viewModel.allStations,
+                        categories = categories,
+                        allStations = allStations,
                         categoryOrder = categoryOrder,
+                        selectedCategoryKey = selectedCategoryKey,
+                        onSelectCategory = { selectedCategoryKey = it },
                         stationCountProvider = { viewModel.stationCountForCategory(it) },
                         favoriteIds = favoriteIds,
                         playback = playback,
@@ -234,6 +244,7 @@ fun AuraRadioApp(viewModel: RadioViewModel) {
                         onTogglePlayPause = { viewModel.togglePlayPause() },
                         onToggleFavorite = { viewModel.toggleFavorite(it) },
                         onPlayRandom = { viewModel.playRandomStation() },
+                        onOpenScanner = { showScanner = true },
                         onOpenCategoryOrder = { showCategoryOrder = true }
                     )
                     RootTab.FAVORITES -> FavoritesScreen(
@@ -388,6 +399,22 @@ fun AuraRadioApp(viewModel: RadioViewModel) {
             onMoveToTop = { viewModel.moveCategoryToTop(it) },
             onReset = { viewModel.resetCategoryOrder() },
             onDismiss = { showCategoryOrder = false }
+        )
+    }
+
+    if (showScanner) {
+        StationScannerSheet(
+            theme = theme,
+            currentCategoryKey = selectedCategoryKey,
+            currentCategoryStations = viewModel.stationsForCategory(selectedCategoryKey),
+            allStations = allStations,
+            removedCount = removedStationIds.size,
+            scanState = scanState,
+            onStartScan = { viewModel.startStationScan(it) },
+            onStopScan = { viewModel.stopStationScan() },
+            onCleanFailed = { viewModel.removeFailedStations(it) },
+            onRestoreAll = { viewModel.restoreAllRemovedStations() },
+            onDismiss = { showScanner = false }
         )
     }
 }

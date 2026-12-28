@@ -27,6 +27,8 @@ import com.auraradio.android.playback.EqPreset
 import com.auraradio.android.playback.EqUiState
 import com.auraradio.android.playback.RadioPlaybackService
 import com.auraradio.android.playback.ReverbMode
+import com.auraradio.android.playback.StationScanState
+import com.auraradio.android.playback.StationScanner
 import com.google.common.util.concurrent.ListenableFuture
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -68,7 +70,7 @@ data class PlaybackUiState(
             currentLocalTrack != null -> {
                 "${currentLocalTrack.artist} · ${currentLocalTrack.formatBadge}"
             }
-            else -> "663 个电台 · 支持离线 MP3/FLAC"
+            else -> "全球 1850+ 电台 · 支持离线 MP3/FLAC"
         }
 
     val isSleepTimerActive: Boolean get() = sleepRemainingSeconds > 0
@@ -88,13 +90,23 @@ class RadioViewModel(application: Application) : AndroidViewModel(application) {
     private val localRepo = LocalMusicRepository(application)
     private val fxController = AudioEngineHolder.fx(application)
     private val ambientPlayer = AudioEngineHolder.ambient(application)
+    private val scanner = StationScanner(viewModelScope)
 
     val eqState: StateFlow<EqUiState> = fxController.state
     val ambientState: StateFlow<AmbientUiState> = ambientPlayer.state
+    val scanState: StateFlow<StationScanState> = scanner.state
 
-    val categories: List<StationCategory> = stationRepo.categories
-    val allStations: List<RadioStation> = stationRepo.allStations
+    private val rawCategories: List<StationCategory> = stationRepo.categories
     val loadError: String? = stationRepo.loadError
+
+    private val _removedStationIds = MutableStateFlow(stationRepo.getRemovedStationIds())
+    val removedStationIds: StateFlow<Set<String>> = _removedStationIds.asStateFlow()
+
+    private val _categories = MutableStateFlow(filterCategories(rawCategories, _removedStationIds.value))
+    val categories: StateFlow<List<StationCategory>> = _categories.asStateFlow()
+
+    private val _allStations = MutableStateFlow(_categories.value.flatMap { it.stations })
+    val allStations: StateFlow<List<RadioStation>> = _allStations.asStateFlow()
 
     private val _theme = MutableStateFlow(stationRepo.getSavedTheme())
     val theme: StateFlow<AppTheme> = _theme.asStateFlow()
@@ -291,11 +303,12 @@ class RadioViewModel(application: Application) : AndroidViewModel(application) {
 
     fun favoriteStations(): List<RadioStation> {
         val favs = _favoriteIds.value
-        return allStations.filter { it.id in favs }
+        return _allStations.value.filter { it.id in favs }
     }
 
     fun recentStations(): List<RadioStation> {
-        return _recentIds.value.mapNotNull { stationRepo.findStationById(it) }
+        val removed = _removedStationIds.value
+        return _recentIds.value.filterNot { it in removed }.mapNotNull { stationRepo.findStationById(it) }
     }
 
     fun toggleFavorite(station: RadioStation) {
@@ -308,8 +321,48 @@ class RadioViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun stationCountForCategory(key: String): Int {
-        if (key == StationRepository.ALL_CATEGORY_KEY) return allStations.size
-        return categories.firstOrNull { it.name == key }?.stations?.size ?: 0
+        if (key == StationRepository.ALL_CATEGORY_KEY) return _allStations.value.size
+        return _categories.value.firstOrNull { it.name == key }?.stations?.size ?: 0
+    }
+
+    fun stationsForCategory(key: String): List<RadioStation> {
+        if (key == StationRepository.ALL_CATEGORY_KEY) return _allStations.value
+        return _categories.value.firstOrNull { it.name == key }?.stations ?: emptyList()
+    }
+
+    fun startStationScan(stations: List<RadioStation>) = scanner.startScan(stations)
+    fun stopStationScan() = scanner.stopScan()
+
+    fun removeFailedStations(ids: Set<String>) {
+        if (ids.isEmpty()) return
+        val curId = _playback.value.currentStation?.id
+        if (curId != null && curId in ids) {
+            mediaController?.pause()
+        }
+        val updated = _removedStationIds.value + ids
+        _removedStationIds.value = updated
+        stationRepo.saveRemovedStationIds(updated)
+        refreshActiveStations(updated)
+        scanner.clearFailures()
+    }
+
+    fun restoreAllRemovedStations() {
+        _removedStationIds.value = emptySet()
+        stationRepo.saveRemovedStationIds(emptySet())
+        refreshActiveStations(emptySet())
+    }
+
+    private fun refreshActiveStations(removed: Set<String>) {
+        val filtered = filterCategories(rawCategories, removed)
+        _categories.value = filtered
+        _allStations.value = filtered.flatMap { it.stations }
+    }
+
+    private fun filterCategories(source: List<StationCategory>, removed: Set<String>): List<StationCategory> {
+        if (removed.isEmpty()) return source
+        return source.map { cat ->
+            cat.copy(stations = cat.stations.filterNot { it.id in removed })
+        }
     }
 
     fun moveCategoryUp(index: Int) {
@@ -356,10 +409,10 @@ class RadioViewModel(application: Application) : AndroidViewModel(application) {
 
     // MARK: - Playback Controls
 
-    fun playStation(station: RadioStation, queue: List<RadioStation> = allStations) {
+    fun playStation(station: RadioStation, queue: List<RadioStation> = _allStations.value) {
         val finalQueue = when {
             queue.size > 1 -> queue
-            allStations.isNotEmpty() -> allStations
+            _allStations.value.isNotEmpty() -> _allStations.value
             else -> listOf(station)
         }
         val startIdx = finalQueue.indexOfFirst { it.id == station.id }.coerceAtLeast(0)
@@ -407,8 +460,11 @@ class RadioViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun playRandomStation() {
-        val picked = allStations.randomOrNull() ?: return
-        playStation(picked, allStations)
+        val list = _allStations.value
+        val curId = _playback.value.currentStation?.id
+        val candidates = list.filter { it.id != curId }
+        val picked = (if (candidates.isNotEmpty()) candidates else list).randomOrNull() ?: return
+        playStation(picked, list)
     }
 
     fun playLocalTrack(track: LocalTrack, queue: List<LocalTrack> = _localTracks.value) {
@@ -459,7 +515,7 @@ class RadioViewModel(application: Application) : AndroidViewModel(application) {
         val ctrl = mediaController
         val cur = _playback.value
         if (cur.currentStation == null && cur.currentLocalTrack == null) {
-            val firstFav = favoriteStations().firstOrNull() ?: allStations.firstOrNull()
+            val firstFav = favoriteStations().firstOrNull() ?: _allStations.value.firstOrNull()
             if (firstFav != null) {
                 playStation(firstFav)
             } else {
@@ -470,7 +526,7 @@ class RadioViewModel(application: Application) : AndroidViewModel(application) {
         if (ctrl == null) return
 
         if (cur.errorMessage != null && cur.currentStation != null) {
-            playStation(cur.currentStation, activeStationQueue.ifEmpty { allStations })
+            playStation(cur.currentStation, activeStationQueue.ifEmpty { _allStations.value })
             return
         }
 
@@ -534,7 +590,7 @@ class RadioViewModel(application: Application) : AndroidViewModel(application) {
 
     fun reconnectCurrentStation() {
         val st = _playback.value.currentStation ?: return
-        playStation(st, activeStationQueue.ifEmpty { allStations })
+        playStation(st, activeStationQueue.ifEmpty { _allStations.value })
     }
 
     fun seekTo(positionMs: Long) {
@@ -678,6 +734,7 @@ class RadioViewModel(application: Application) : AndroidViewModel(application) {
 
     override fun onCleared() {
         sleepJob?.cancel()
+        scanner.stopScan()
         mediaController?.removeListener(playerListener)
         controllerFuture?.let { MediaController.releaseFuture(it) }
         super.onCleared()

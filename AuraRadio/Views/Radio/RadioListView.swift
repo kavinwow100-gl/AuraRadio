@@ -9,6 +9,7 @@ struct RadioListView: View {
     @State private var selectedCategoryKey: String = StationRepository.allCategoryKey
     @State private var searchText: String = ""
     @State private var showCategoryOrderSheet: Bool = false
+    @State private var showScannerSheet: Bool = false
 
     private var theme: AppTheme { themeManager.current }
 
@@ -93,6 +94,21 @@ struct RadioListView: View {
                 }
 
                 Button {
+                    showScannerSheet = true
+                    UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                } label: {
+                    Image(systemName: "stethoscope")
+                        .font(.caption.weight(.bold))
+                        .foregroundColor(theme.primaryText)
+                        .frame(width: 34, height: 34)
+                        .background(theme.cardBackground)
+                        .clipShape(Circle())
+                        .overlay(Circle().stroke(theme.cardBorder, lineWidth: 1))
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("扫描失效电台")
+
+                Button {
                     showCategoryOrderSheet = true
                     UIImpactFeedbackGenerator(style: .light).impactOccurred()
                 } label: {
@@ -174,6 +190,12 @@ struct RadioListView: View {
         .sheet(isPresented: $showCategoryOrderSheet) {
             CategoryOrderSheet()
                 .environmentObject(repository)
+                .environmentObject(themeManager)
+        }
+        .sheet(isPresented: $showScannerSheet) {
+            StationScannerSheet(currentCategoryKey: selectedCategoryKey)
+                .environmentObject(repository)
+                .environmentObject(player)
                 .environmentObject(themeManager)
         }
         .onAppear {

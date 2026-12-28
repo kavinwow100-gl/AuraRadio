@@ -133,11 +133,19 @@ class StationRepository(private val context: Context) {
         prefs.edit().putString(KEY_CATEGORY_ORDER, arr.toString()).apply()
     }
 
+    fun getRemovedStationIds(): Set<String> =
+        prefs.getStringSet(KEY_REMOVED_STATIONS, emptySet())?.toSet() ?: emptySet()
+
+    fun saveRemovedStationIds(ids: Set<String>) {
+        prefs.edit().putStringSet(KEY_REMOVED_STATIONS, ids).apply()
+    }
+
     companion object {
         const val ALL_CATEGORY_KEY = "全部"
         private const val KEY_FAVORITES = "favorite_station_ids_v1"
         private const val KEY_RECENTS = "recent_station_ids_v1"
         private const val KEY_THEME = "selected_theme_v1"
-        private const val KEY_CATEGORY_ORDER = "category_order_v1"
+        private const val KEY_CATEGORY_ORDER = "category_order_v2"
+        private const val KEY_REMOVED_STATIONS = "removed_station_ids_v1"
     }
 }

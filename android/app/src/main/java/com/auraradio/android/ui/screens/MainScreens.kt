@@ -26,6 +26,7 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Casino
+import androidx.compose.material.icons.rounded.CleaningServices
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.CreateNewFolder
 import androidx.compose.material.icons.rounded.DeleteOutline
@@ -77,6 +78,8 @@ fun RadioListScreen(
     categories: List<StationCategory>,
     allStations: List<RadioStation>,
     categoryOrder: List<String>,
+    selectedCategoryKey: String,
+    onSelectCategory: (String) -> Unit,
     stationCountProvider: (String) -> Int,
     favoriteIds: Set<String>,
     playback: PlaybackUiState,
@@ -85,9 +88,9 @@ fun RadioListScreen(
     onTogglePlayPause: () -> Unit,
     onToggleFavorite: (RadioStation) -> Unit,
     onPlayRandom: () -> Unit,
+    onOpenScanner: () -> Unit,
     onOpenCategoryOrder: () -> Unit
 ) {
-    var selectedCategoryKey by rememberSaveable { mutableStateOf(StationRepository.ALL_CATEGORY_KEY) }
     var searchText by rememberSaveable { mutableStateOf("") }
 
     val filteredStations = remember(selectedCategoryKey, searchText, allStations, categories) {
@@ -165,9 +168,27 @@ fun RadioListScreen(
                         count = stationCountProvider(key),
                         selected = selectedCategoryKey == key,
                         theme = theme,
-                        onClick = { selectedCategoryKey = key }
+                        onClick = { onSelectCategory(key) }
                     )
                 }
+            }
+
+            Box(
+                modifier = Modifier
+                    .padding(end = 6.dp)
+                    .size(34.dp)
+                    .clip(CircleShape)
+                    .background(theme.cardBackground)
+                    .border(1.dp, theme.cardBorder, CircleShape)
+                    .clickable(onClick = onOpenScanner),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    Icons.Rounded.CleaningServices,
+                    contentDescription = "扫描清理失效电台",
+                    tint = theme.primaryText,
+                    modifier = Modifier.size(16.dp)
+                )
             }
 
             Box(
@@ -213,7 +234,7 @@ fun RadioListScreen(
                         fontWeight = FontWeight.Bold,
                         modifier = Modifier.clickable {
                             searchText = ""
-                            selectedCategoryKey = StationRepository.ALL_CATEGORY_KEY
+                            onSelectCategory(StationRepository.ALL_CATEGORY_KEY)
                         }
                     )
                 }
