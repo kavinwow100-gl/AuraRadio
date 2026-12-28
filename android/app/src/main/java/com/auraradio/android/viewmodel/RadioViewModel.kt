@@ -105,6 +105,9 @@ class RadioViewModel(application: Application) : AndroidViewModel(application) {
     private val _recentIds = MutableStateFlow(stationRepo.getRecentIds())
     val recentIds: StateFlow<List<String>> = _recentIds.asStateFlow()
 
+    private val _categoryOrder = MutableStateFlow(stationRepo.getCategoryOrder())
+    val categoryOrder: StateFlow<List<String>> = _categoryOrder.asStateFlow()
+
     private val _localTracks = MutableStateFlow(localRepo.loadTracks())
     val localTracks: StateFlow<List<LocalTrack>> = _localTracks.asStateFlow()
 
@@ -302,6 +305,44 @@ class RadioViewModel(application: Application) : AndroidViewModel(application) {
         }
         _favoriteIds.value = updated
         stationRepo.saveFavoriteIds(updated)
+    }
+
+    fun stationCountForCategory(key: String): Int {
+        if (key == StationRepository.ALL_CATEGORY_KEY) return allStations.size
+        return categories.firstOrNull { it.name == key }?.stations?.size ?: 0
+    }
+
+    fun moveCategoryUp(index: Int) {
+        val list = _categoryOrder.value.toMutableList()
+        if (index <= 0 || index >= list.size) return
+        val item = list.removeAt(index)
+        list.add(index - 1, item)
+        _categoryOrder.value = list
+        stationRepo.saveCategoryOrder(list)
+    }
+
+    fun moveCategoryDown(index: Int) {
+        val list = _categoryOrder.value.toMutableList()
+        if (index < 0 || index >= list.lastIndex) return
+        val item = list.removeAt(index)
+        list.add(index + 1, item)
+        _categoryOrder.value = list
+        stationRepo.saveCategoryOrder(list)
+    }
+
+    fun moveCategoryToTop(index: Int) {
+        val list = _categoryOrder.value.toMutableList()
+        if (index <= 0 || index >= list.size) return
+        val item = list.removeAt(index)
+        list.add(0, item)
+        _categoryOrder.value = list
+        stationRepo.saveCategoryOrder(list)
+    }
+
+    fun resetCategoryOrder() {
+        val defaults = stationRepo.defaultCategoryOrder()
+        _categoryOrder.value = defaults
+        stationRepo.saveCategoryOrder(defaults)
     }
 
     private fun recordRecent(station: RadioStation) {

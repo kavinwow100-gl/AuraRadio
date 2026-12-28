@@ -51,12 +51,12 @@ enum class AppTheme(
         activeCardBackground = Color(0xCC1A4757),
         cardBorder = Color(0x4A73EBCC),
         tabBarBackground = Color(0xE30E2333),
-        titleFontFamily = FontFamily.Serif,
+        titleFontFamily = FontFamily.SansSerif,
         previewColors = listOf(Color(0xFF14294D), Color(0xFF24787A), Color(0xFFDEAD5C))
     ),
     HITFM(
         key = "hitfm",
-        displayName = "HitFM 88.7",
+        displayName = "HitFM",
         subtitle = "霓虹都市脉冲调频电波",
         shortTag = "潮流",
         isDark = true,
@@ -68,7 +68,7 @@ enum class AppTheme(
         activeCardBackground = Color(0xEB291121),
         cardBorder = Color(0x55FF245C),
         tabBarBackground = Color(0xF20B0C12),
-        titleFontFamily = FontFamily.Monospace,
+        titleFontFamily = FontFamily.SansSerif,
         previewColors = listOf(Color(0xFF08090F), Color(0xFFF51F59), Color(0xFF00D6F5))
     ),
     MIDNIGHT_VINYL(
@@ -85,7 +85,7 @@ enum class AppTheme(
         activeCardBackground = Color(0xE3382926),
         cardBorder = Color(0x40F5AB5C),
         tabBarBackground = Color(0xEB141014),
-        titleFontFamily = FontFamily.Serif,
+        titleFontFamily = FontFamily.SansSerif,
         previewColors = listOf(Color(0xFF120E14), Color(0xFF3D2624), Color(0xFFF5AB5C))
     );
 

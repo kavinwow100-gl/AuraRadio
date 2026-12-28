@@ -6,11 +6,16 @@ final class StationRepository: ObservableObject {
     @Published private(set) var allStations: [RadioStation] = []
     @Published private(set) var favoriteIDs: Set<String> = []
     @Published private(set) var recentIDs: [String] = []
+    @Published private(set) var categoryOrder: [String] = []
     @Published private(set) var loadError: String?
+
+    static let allCategoryKey = "全部"
 
     private let favoritesKey = "auraradio.favorites.v1"
     private let recentsKey = "auraradio.recents.v1"
+    private let categoryOrderKey = "auraradio.categoryOrder.v1"
     private var stationMap: [String: RadioStation] = [:]
+    private var defaultCategoryOrder: [String] = []
 
     init() {
         loadSavedLists()
@@ -47,12 +52,12 @@ final class StationRepository: ObservableObject {
         UserDefaults.standard.set(recentIDs, forKey: recentsKey)
     }
 
-    func stations(for categoryName: String?, searchText: String) -> [RadioStation] {
+    func stations(for categoryKey: String, searchText: String) -> [RadioStation] {
         let base: [RadioStation]
-        if let cat = categoryName {
-            base = categories.first(where: { $0.name == cat })?.stations ?? []
-        } else {
+        if categoryKey == Self.allCategoryKey {
             base = allStations
+        } else {
+            base = categories.first(where: { $0.name == categoryKey })?.stations ?? []
         }
 
         let trimmed = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -62,6 +67,38 @@ final class StationRepository: ObservableObject {
             station.name.localizedCaseInsensitiveContains(trimmed) ||
             station.category.localizedCaseInsensitiveContains(trimmed)
         }
+    }
+
+    func stationCount(for categoryKey: String) -> Int {
+        if categoryKey == Self.allCategoryKey {
+            return allStations.count
+        }
+        return categories.first(where: { $0.name == categoryKey })?.stations.count ?? 0
+    }
+
+    func sfSymbol(for categoryKey: String) -> String {
+        if categoryKey == Self.allCategoryKey {
+            return "dot.radiowaves.left.and.right"
+        }
+        return categories.first(where: { $0.name == categoryKey })?.sfSymbol ?? "radio"
+    }
+
+    func moveCategory(from source: IndexSet, to destination: Int) {
+        var updated = categoryOrder
+        var moving: [String] = []
+        for idx in source.sorted(by: >) {
+            moving.insert(updated.remove(at: idx), at: 0)
+        }
+        let adjustedDest = destination - source.filter { $0 < destination }.count
+        let clampedDest = max(0, min(updated.count, adjustedDest))
+        updated.insert(contentsOf: moving, at: clampedDest)
+        categoryOrder = updated
+        UserDefaults.standard.set(updated, forKey: categoryOrderKey)
+    }
+
+    func resetCategoryOrder() {
+        categoryOrder = defaultCategoryOrder
+        UserDefaults.standard.set(defaultCategoryOrder, forKey: categoryOrderKey)
     }
 
     private func loadSavedLists() {
@@ -111,9 +148,23 @@ final class StationRepository: ObservableObject {
             self.categories = builtCategories
             self.allStations = flat
             self.stationMap = map
+            self.defaultCategoryOrder = [Self.allCategoryKey] + builtCategories.map { $0.name }
+            self.categoryOrder = reconcileCategoryOrder(defaultOrder: self.defaultCategoryOrder)
             self.loadError = nil
         } catch {
             loadError = "电台列表解析失败：\(error.localizedDescription)"
         }
+    }
+
+    private func reconcileCategoryOrder(defaultOrder: [String]) -> [String] {
+        guard let saved = UserDefaults.standard.stringArray(forKey: categoryOrderKey), !saved.isEmpty else {
+            return defaultOrder
+        }
+        let validSet = Set(defaultOrder)
+        var result = saved.filter { validSet.contains($0) }
+        for item in defaultOrder where !result.contains(item) {
+            result.append(item)
+        }
+        return result
     }
 }

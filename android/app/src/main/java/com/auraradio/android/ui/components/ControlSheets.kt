@@ -25,6 +25,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Air
 import androidx.compose.material.icons.rounded.Album
+import androidx.compose.material.icons.rounded.ArrowDownward
+import androidx.compose.material.icons.rounded.ArrowUpward
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.BatteryChargingFull
 import androidx.compose.material.icons.rounded.Bedtime
@@ -34,7 +36,9 @@ import androidx.compose.material.icons.rounded.LocalFireDepartment
 import androidx.compose.material.icons.rounded.NightsStay
 import androidx.compose.material.icons.rounded.RadioButtonUnchecked
 import androidx.compose.material.icons.rounded.RestartAlt
+import androidx.compose.material.icons.rounded.SwapVert
 import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.material.icons.rounded.VerticalAlignTop
 import androidx.compose.material.icons.rounded.VolumeOff
 import androidx.compose.material.icons.rounded.WaterDrop
 import androidx.compose.material.icons.rounded.WbSunny
@@ -43,6 +47,7 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
@@ -51,6 +56,7 @@ import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -189,7 +195,6 @@ fun ThemePickerSheet(
         }
     }
 }
-
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun EqualizerSheet(
@@ -443,7 +448,6 @@ fun EqualizerSheet(
         }
     }
 }
-
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SleepTimerSheet(
@@ -610,6 +614,131 @@ fun SleepTimerSheet(
             }
 
             Spacer(modifier = Modifier.height(10.dp))
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun CategoryOrderSheet(
+    theme: AppTheme,
+    categoryOrder: List<String>,
+    stationCountProvider: (String) -> Int,
+    onMoveUp: (Int) -> Unit,
+    onMoveDown: (Int) -> Unit,
+    onMoveToTop: (Int) -> Unit,
+    onReset: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val bgColor = if (theme.isDark) Color(0xFF141822) else Color(0xFFFFFCF5)
+    val cardColor = if (theme.isDark) Color(0xFF1D2332) else Color(0xFFF3EFE4)
+    val textPrimary = if (theme.isDark) Color.White else Color(0xFF1D2B24)
+    val textSecondary = if (theme.isDark) Color(0xFFA0AEC0) else Color(0xFF5A6B62)
+
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        containerColor = bgColor
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .navigationBarsPadding()
+                .padding(horizontal = 18.dp, vertical = 6.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Rounded.SwapVert, contentDescription = null, tint = theme.accent)
+                Spacer(modifier = Modifier.width(8.dp))
+                Text("调整分类顺序", fontSize = 19.sp, fontWeight = FontWeight.Bold, color = textPrimary)
+                Spacer(modifier = Modifier.weight(1f))
+                TextButton(onClick = onReset) {
+                    Text("恢复默认", color = theme.accent, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                }
+            }
+            Text(
+                text = "点击右侧按钮可置顶、上移或下移「全部」「电视」等分类的显示顺序。",
+                fontSize = 12.sp,
+                color = textSecondary
+            )
+
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(420.dp)
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                categoryOrder.forEachIndexed { index, key ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(cardColor)
+                            .padding(horizontal = 14.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "${index + 1}",
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = theme.accent,
+                            modifier = Modifier.width(24.dp)
+                        )
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(key, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = textPrimary)
+                            Text("${stationCountProvider(key)} 个电台", fontSize = 11.sp, color = textSecondary)
+                        }
+                        IconButton(
+                            onClick = { onMoveToTop(index) },
+                            enabled = index > 0,
+                            modifier = Modifier.size(34.dp)
+                        ) {
+                            Icon(
+                                Icons.Rounded.VerticalAlignTop,
+                                contentDescription = "置顶",
+                                tint = if (index > 0) theme.accent else textSecondary.copy(alpha = 0.3f),
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                        IconButton(
+                            onClick = { onMoveUp(index) },
+                            enabled = index > 0,
+                            modifier = Modifier.size(34.dp)
+                        ) {
+                            Icon(
+                                Icons.Rounded.ArrowUpward,
+                                contentDescription = "上移",
+                                tint = if (index > 0) textPrimary else textSecondary.copy(alpha = 0.3f),
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                        IconButton(
+                            onClick = { onMoveDown(index) },
+                            enabled = index < categoryOrder.lastIndex,
+                            modifier = Modifier.size(34.dp)
+                        ) {
+                            Icon(
+                                Icons.Rounded.ArrowDownward,
+                                contentDescription = "下移",
+                                tint = if (index < categoryOrder.lastIndex) textPrimary else textSecondary.copy(alpha = 0.3f),
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                    }
+                }
+            }
+
+            Button(
+                onClick = onDismiss,
+                modifier = Modifier.fillMaxWidth(),
+                colors = ButtonDefaults.buttonColors(containerColor = theme.accent),
+                shape = RoundedCornerShape(12.dp)
+            ) {
+                Text("完成", color = Color.White, fontWeight = FontWeight.Bold)
+            }
+            Spacer(modifier = Modifier.height(6.dp))
         }
     }
 }

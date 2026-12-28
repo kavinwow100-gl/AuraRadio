@@ -38,14 +38,15 @@ struct NowPlayingView: View {
                     Spacer()
 
                     VStack(spacing: 2) {
-                        Text(player.isPlayingLocal ? "本地离线音乐" : (theme == .hitfm ? "ON AIR · LIVE" : "在线电台"))
-                            .font(.system(.caption, design: theme.titleDesign).bold())
+                        Text(player.isPlayingLocal ? "本地离线音乐" : "在线电台")
+                            .font(.system(.caption, design: .rounded).bold())
                             .foregroundColor(theme.accent)
-                            .tracking(theme == .hitfm ? 1.8 : 0.4)
+                            .lineLimit(1)
 
                         Text(theme.displayName)
                             .font(.caption2)
                             .foregroundColor(theme.secondaryText)
+                            .lineLimit(1)
                     }
 
                     Spacer()

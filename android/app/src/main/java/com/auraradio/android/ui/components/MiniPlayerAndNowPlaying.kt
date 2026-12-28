@@ -266,18 +266,14 @@ fun NowPlayingDialog(
 
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         Text(
-                            text = when {
-                                playback.isLocal -> "本地无损播放"
-                                theme == AppTheme.HITFM -> "ON AIR · LIVE"
-                                else -> "在线电台直播"
-                            },
+                            text = if (playback.isLocal) "本地无损播放" else "在线电台直播",
                             fontSize = 12.sp,
                             fontWeight = FontWeight.Bold,
                             fontFamily = theme.titleFontFamily,
                             color = theme.accent,
-                            letterSpacing = if (theme == AppTheme.HITFM) 1.6.sp else 0.4.sp
+                            maxLines = 1
                         )
-                        Text(text = theme.displayName, fontSize = 11.sp, color = theme.secondaryText)
+                        Text(text = theme.displayName, fontSize = 11.sp, color = theme.secondaryText, maxLines = 1)
                     }
 
                     Spacer(modifier = Modifier.weight(1f))

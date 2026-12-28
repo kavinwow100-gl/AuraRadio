@@ -101,30 +101,22 @@ struct ContentView: View {
     }
 
     private var topHeaderBar: some View {
-        HStack(spacing: 10) {
+        HStack(spacing: 8) {
             VStack(alignment: .leading, spacing: 2) {
-                HStack(spacing: 7) {
-                    Text(theme == .hitfm ? "AURA FM 88.7" : "风听电台")
-                        .font(.system(.title2, design: theme.titleDesign).bold())
-                        .foregroundColor(theme.primaryText)
-
-                    if theme == .hitfm {
-                        Text("LIVE")
-                            .font(.system(size: 9, weight: .black, design: .monospaced))
-                            .padding(.horizontal, 6)
-                            .padding(.vertical, 2)
-                            .background(theme.accent)
-                            .foregroundColor(.white)
-                            .clipShape(Capsule())
-                    }
-                }
+                Text("风听电台")
+                    .font(.system(size: 21, weight: .bold, design: .rounded))
+                    .foregroundColor(theme.primaryText)
+                    .lineLimit(1)
+                    .fixedSize(horizontal: true, vertical: false)
 
                 Text(theme.subtitle)
                     .font(.caption2)
                     .foregroundColor(theme.secondaryText)
+                    .lineLimit(1)
             }
+            .layoutPriority(1)
 
-            Spacer()
+            Spacer(minLength: 6)
 
             // Sound FX quick button
             Button {
@@ -150,8 +142,10 @@ struct ContentView: View {
                     if player.isSleepTimerActive {
                         Text(player.formattedSleepRemaining)
                             .font(.system(size: 11, weight: .bold, design: .monospaced))
+                            .lineLimit(1)
                     }
                 }
+                .fixedSize(horizontal: true, vertical: false)
                 .foregroundColor(player.isSleepTimerActive ? .white : theme.primaryText)
                 .padding(.horizontal, player.isSleepTimerActive ? 9 : 0)
                 .frame(minWidth: 34, minHeight: 34)
@@ -167,9 +161,11 @@ struct ContentView: View {
                     .font(.caption.weight(.bold))
                 Text(theme.displayName)
                     .font(.caption.weight(.semibold))
+                    .lineLimit(1)
             }
+            .fixedSize(horizontal: true, vertical: false)
             .padding(.horizontal, 10)
-            .padding(.vertical, 8)
+            .frame(height: 34)
             .background(theme.accent)
             .foregroundColor(.white)
             .clipShape(Capsule())
@@ -183,6 +179,7 @@ struct ContentView: View {
                 showThemePicker = true
             }
         }
+        .frame(height: 44)
         .padding(.horizontal, 16)
         .padding(.top, 8)
     }

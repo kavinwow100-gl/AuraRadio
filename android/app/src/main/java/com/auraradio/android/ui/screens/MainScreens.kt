@@ -40,6 +40,7 @@ import androidx.compose.material.icons.rounded.Repeat
 import androidx.compose.material.icons.rounded.RepeatOne
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Shuffle
+import androidx.compose.material.icons.rounded.SwapVert
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -61,6 +62,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.auraradio.android.data.StationRepository
 import com.auraradio.android.model.AppTheme
 import com.auraradio.android.model.LocalPlayMode
 import com.auraradio.android.model.LocalTrack
@@ -74,20 +76,23 @@ fun RadioListScreen(
     theme: AppTheme,
     categories: List<StationCategory>,
     allStations: List<RadioStation>,
+    categoryOrder: List<String>,
+    stationCountProvider: (String) -> Int,
     favoriteIds: Set<String>,
     playback: PlaybackUiState,
     loadError: String?,
     onPlayStation: (RadioStation, List<RadioStation>) -> Unit,
     onTogglePlayPause: () -> Unit,
     onToggleFavorite: (RadioStation) -> Unit,
-    onPlayRandom: () -> Unit
+    onPlayRandom: () -> Unit,
+    onOpenCategoryOrder: () -> Unit
 ) {
-    var selectedCategory by rememberSaveable { mutableStateOf<String?>(null) }
+    var selectedCategoryKey by rememberSaveable { mutableStateOf(StationRepository.ALL_CATEGORY_KEY) }
     var searchText by rememberSaveable { mutableStateOf("") }
 
-    val filteredStations = remember(selectedCategory, searchText, allStations, categories) {
-        val base = if (selectedCategory == null) allStations
-        else categories.firstOrNull { it.name == selectedCategory }?.stations ?: emptyList()
+    val filteredStations = remember(selectedCategoryKey, searchText, allStations, categories) {
+        val base = if (selectedCategoryKey == StationRepository.ALL_CATEGORY_KEY) allStations
+        else categories.firstOrNull { it.name == selectedCategoryKey }?.stations ?: emptyList()
 
         val q = searchText.trim()
         if (q.isEmpty()) base
@@ -97,64 +102,89 @@ fun RadioListScreen(
     }
 
     Column(modifier = Modifier.fillMaxSize()) {
-        // Search Bar
-        SearchInputBox(
-            query = searchText,
-            placeholder = "搜索 663 个电台或分类（如 音乐、交通、CCTV）",
-            theme = theme,
-            onQueryChange = { searchText = it },
-            modifier = Modifier.padding(horizontal = 16.dp)
-        )
-
-        Spacer(modifier = Modifier.height(10.dp))
-
-        // Category Chips + Random
+        // Search Bar + standalone 随心听 button (separate from category bar)
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .horizontalScroll(rememberScrollState())
                 .padding(horizontal = 16.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            CategoryChip(
-                label = "全部",
-                count = allStations.size,
-                selected = selectedCategory == null,
+            SearchInputBox(
+                query = searchText,
+                placeholder = "搜索电台或分类",
                 theme = theme,
-                onClick = { selectedCategory = null }
+                onQueryChange = { searchText = it },
+                modifier = Modifier.weight(1f)
             )
 
             Row(
                 modifier = Modifier
-                    .clip(RoundedCornerShape(50))
-                    .background(theme.secondaryAccent.copy(alpha = 0.22f))
-                    .border(1.dp, theme.secondaryAccent.copy(alpha = 0.45f), RoundedCornerShape(50))
+                    .height(42.dp)
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(theme.accent)
                     .clickable(onClick = onPlayRandom)
-                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                    .padding(horizontal = 12.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Icon(
                     Icons.Rounded.Casino,
-                    contentDescription = null,
-                    tint = if (theme.isDark) theme.secondaryAccent else theme.primaryText,
-                    modifier = Modifier.size(14.dp)
+                    contentDescription = "随心听",
+                    tint = Color.White,
+                    modifier = Modifier.size(16.dp)
                 )
                 Spacer(modifier = Modifier.width(5.dp))
                 Text(
                     text = "随心听",
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Bold,
-                    color = if (theme.isDark) theme.secondaryAccent else theme.primaryText
+                    color = Color.White,
+                    maxLines = 1,
+                    softWrap = false
                 )
             }
+        }
 
-            categories.forEach { cat ->
-                CategoryChip(
-                    label = cat.name,
-                    count = cat.stations.size,
-                    selected = selectedCategory == cat.name,
-                    theme = theme,
-                    onClick = { selectedCategory = cat.name }
+        Spacer(modifier = Modifier.height(10.dp))
+
+        // Reorderable Category Chips + Sort Order Button
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Row(
+                modifier = Modifier
+                    .weight(1f)
+                    .horizontalScroll(rememberScrollState())
+                    .padding(start = 16.dp, end = 6.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                categoryOrder.forEach { key ->
+                    CategoryChip(
+                        label = key,
+                        count = stationCountProvider(key),
+                        selected = selectedCategoryKey == key,
+                        theme = theme,
+                        onClick = { selectedCategoryKey = key }
+                    )
+                }
+            }
+
+            Box(
+                modifier = Modifier
+                    .padding(end = 16.dp)
+                    .size(34.dp)
+                    .clip(CircleShape)
+                    .background(theme.cardBackground)
+                    .border(1.dp, theme.cardBorder, CircleShape)
+                    .clickable(onClick = onOpenCategoryOrder),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    Icons.Rounded.SwapVert,
+                    contentDescription = "调整分类顺序",
+                    tint = theme.primaryText,
+                    modifier = Modifier.size(18.dp)
                 )
             }
         }
@@ -183,7 +213,7 @@ fun RadioListScreen(
                         fontWeight = FontWeight.Bold,
                         modifier = Modifier.clickable {
                             searchText = ""
-                            selectedCategory = null
+                            selectedCategoryKey = StationRepository.ALL_CATEGORY_KEY
                         }
                     )
                 }
@@ -639,24 +669,29 @@ private fun CategoryChip(
 ) {
     Row(
         modifier = Modifier
+            .height(34.dp)
             .clip(RoundedCornerShape(50))
             .background(if (selected) theme.accent else theme.cardBackground)
             .border(1.dp, if (selected) theme.accent else theme.cardBorder, RoundedCornerShape(50))
             .clickable(onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = 8.dp),
+            .padding(horizontal = 12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Text(
             text = label,
             fontSize = 12.sp,
             fontWeight = FontWeight.SemiBold,
-            color = if (selected) Color.White else theme.primaryText
+            color = if (selected) Color.White else theme.primaryText,
+            maxLines = 1,
+            softWrap = false
         )
         Spacer(modifier = Modifier.width(4.dp))
         Text(
             text = "$count",
             fontSize = 10.sp,
-            color = (if (selected) Color.White else theme.secondaryText).copy(alpha = 0.8f)
+            color = (if (selected) Color.White else theme.secondaryText).copy(alpha = 0.8f),
+            maxLines = 1,
+            softWrap = false
         )
     }
 }
@@ -672,10 +707,11 @@ private fun SearchInputBox(
     Row(
         modifier = modifier
             .fillMaxWidth()
+            .height(42.dp)
             .clip(RoundedCornerShape(14.dp))
             .background(theme.cardBackground)
             .border(1.dp, theme.cardBorder, RoundedCornerShape(14.dp))
-            .padding(horizontal = 12.dp, vertical = 10.dp),
+            .padding(horizontal = 12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Icon(Icons.Rounded.Search, contentDescription = null, tint = theme.secondaryText, modifier = Modifier.size(18.dp))

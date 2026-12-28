@@ -6,96 +6,107 @@ struct RadioListView: View {
     @EnvironmentObject var player: AudioPlayerManager
     @EnvironmentObject var themeManager: ThemeManager
 
-    @State private var selectedCategory: String? = nil
+    @State private var selectedCategoryKey: String = StationRepository.allCategoryKey
     @State private var searchText: String = ""
+    @State private var showCategoryOrderSheet: Bool = false
 
     private var theme: AppTheme { themeManager.current }
 
     private var filteredStations: [RadioStation] {
-        repository.stations(for: selectedCategory, searchText: searchText)
+        repository.stations(for: selectedCategoryKey, searchText: searchText)
     }
 
     var body: some View {
         VStack(spacing: 12) {
-            // Search bar
+            // Search bar + standalone 随心听 button (separate from category bar)
             HStack(spacing: 8) {
-                Image(systemName: "magnifyingglass")
-                    .foregroundColor(theme.secondaryText)
+                HStack(spacing: 8) {
+                    Image(systemName: "magnifyingglass")
+                        .foregroundColor(theme.secondaryText)
 
-                TextField("搜索 663 个电台或分类（如 音乐、交通、CCTV）", text: $searchText)
-                    .font(.subheadline)
-                    .foregroundColor(theme.primaryText)
-                    .submitLabel(.search)
-                    .autocorrectionDisabled()
+                    TextField("搜索电台或分类", text: $searchText)
+                        .font(.subheadline)
+                        .foregroundColor(theme.primaryText)
+                        .submitLabel(.search)
+                        .autocorrectionDisabled()
 
-                if !searchText.isEmpty {
-                    Button {
-                        searchText = ""
-                    } label: {
-                        Image(systemName: "xmark.circle.fill")
-                            .foregroundColor(theme.secondaryText)
+                    if !searchText.isEmpty {
+                        Button {
+                            searchText = ""
+                        } label: {
+                            Image(systemName: "xmark.circle.fill")
+                                .foregroundColor(theme.secondaryText)
+                        }
+                        .buttonStyle(.plain)
                     }
-                    .buttonStyle(.plain)
                 }
+                .padding(.horizontal, 12)
+                .frame(height: 42)
+                .background(
+                    RoundedRectangle(cornerRadius: 14, style: .continuous)
+                        .fill(theme.cardBackground)
+                )
+                .overlay(
+                    RoundedRectangle(cornerRadius: 14, style: .continuous)
+                        .stroke(theme.cardBorder, lineWidth: 1)
+                )
+
+                Button {
+                    player.playRandomStation()
+                    UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                } label: {
+                    HStack(spacing: 5) {
+                        Image(systemName: "dice.fill")
+                            .font(.subheadline)
+                        Text("随心听")
+                            .font(.caption.weight(.bold))
+                            .lineLimit(1)
+                    }
+                    .fixedSize(horizontal: true, vertical: false)
+                    .padding(.horizontal, 12)
+                    .frame(height: 42)
+                    .background(theme.accent)
+                    .foregroundColor(.white)
+                    .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                }
+                .buttonStyle(.plain)
             }
-            .padding(.horizontal, 12)
-            .padding(.vertical, 10)
-            .background(
-                RoundedRectangle(cornerRadius: 14, style: .continuous)
-                    .fill(theme.cardBackground)
-            )
-            .overlay(
-                RoundedRectangle(cornerRadius: 14, style: .continuous)
-                    .stroke(theme.cardBorder, lineWidth: 1)
-            )
             .padding(.horizontal, 16)
 
-            // Horizontal category capsules (16 categories + All + Random)
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 8) {
-                    categoryChip(
-                        title: "全部",
-                        count: repository.allStations.count,
-                        icon: "dot.radiowaves.left.and.right",
-                        isSelected: selectedCategory == nil
-                    ) {
-                        selectedCategory = nil
-                    }
-
-                    Button {
-                        player.playRandomStation()
-                        let gen = UIImpactFeedbackGenerator(style: .light)
-                        gen.impactOccurred()
-                    } label: {
-                        HStack(spacing: 5) {
-                            Image(systemName: "dice.fill")
-                                .font(.caption)
-                            Text("随心听")
-                                .font(.caption.weight(.semibold))
-                        }
-                        .padding(.horizontal, 12)
-                        .padding(.vertical, 8)
-                        .background(theme.secondaryAccent.opacity(0.22))
-                        .foregroundColor(theme == .ghibli ? theme.primaryText : theme.secondaryAccent)
-                        .clipShape(Capsule())
-                        .overlay(
-                            Capsule().stroke(theme.secondaryAccent.opacity(0.45), lineWidth: 1)
-                        )
-                    }
-                    .buttonStyle(.plain)
-
-                    ForEach(repository.categories) { cat in
-                        categoryChip(
-                            title: cat.name,
-                            count: cat.stations.count,
-                            icon: cat.sfSymbol,
-                            isSelected: selectedCategory == cat.name
-                        ) {
-                            selectedCategory = cat.name
+            // Horizontal reorderable category capsules + sort button
+            HStack(spacing: 8) {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 8) {
+                        ForEach(repository.categoryOrder, id: \.self) { key in
+                            categoryChip(
+                                title: key,
+                                count: repository.stationCount(for: key),
+                                icon: repository.sfSymbol(for: key),
+                                isSelected: selectedCategoryKey == key
+                            ) {
+                                selectedCategoryKey = key
+                            }
                         }
                     }
+                    .padding(.leading, 16)
+                    .padding(.trailing, 4)
                 }
-                .padding(.horizontal, 16)
+
+                Button {
+                    showCategoryOrderSheet = true
+                    UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                } label: {
+                    Image(systemName: "arrow.up.arrow.down")
+                        .font(.caption.weight(.bold))
+                        .foregroundColor(theme.primaryText)
+                        .frame(width: 34, height: 34)
+                        .background(theme.cardBackground)
+                        .clipShape(Circle())
+                        .overlay(Circle().stroke(theme.cardBorder, lineWidth: 1))
+                }
+                .buttonStyle(.plain)
+                .padding(.trailing, 16)
+                .accessibilityLabel("调整分类顺序")
             }
 
             // Load error or Station List
@@ -122,7 +133,7 @@ struct RadioListView: View {
                         .foregroundColor(theme.secondaryText)
                     Button("清空搜索") {
                         searchText = ""
-                        selectedCategory = nil
+                        selectedCategoryKey = StationRepository.allCategoryKey
                     }
                     .font(.subheadline.weight(.semibold))
                     .foregroundColor(theme.accent)
@@ -160,6 +171,16 @@ struct RadioListView: View {
                 }
             }
         }
+        .sheet(isPresented: $showCategoryOrderSheet) {
+            CategoryOrderSheet()
+                .environmentObject(repository)
+                .environmentObject(themeManager)
+        }
+        .onAppear {
+            if let first = repository.categoryOrder.first, !repository.categoryOrder.contains(selectedCategoryKey) {
+                selectedCategoryKey = first
+            }
+        }
     }
 
     private func categoryChip(
@@ -175,12 +196,15 @@ struct RadioListView: View {
                     .font(.caption)
                 Text(title)
                     .font(.caption.weight(.semibold))
+                    .lineLimit(1)
                 Text("\(count)")
                     .font(.system(size: 10, weight: .medium, design: .monospaced))
                     .opacity(0.75)
+                    .lineLimit(1)
             }
+            .fixedSize(horizontal: true, vertical: false)
             .padding(.horizontal, 12)
-            .padding(.vertical, 8)
+            .frame(height: 34)
             .background(isSelected ? theme.accent : theme.cardBackground)
             .foregroundColor(isSelected ? .white : theme.primaryText)
             .clipShape(Capsule())

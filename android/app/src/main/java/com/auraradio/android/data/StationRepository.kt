@@ -109,9 +109,35 @@ class StationRepository(private val context: Context) {
         prefs.edit().putString(KEY_THEME, theme.key).apply()
     }
 
+    fun defaultCategoryOrder(): List<String> =
+        listOf(ALL_CATEGORY_KEY) + categories.map { it.name }
+
+    fun getCategoryOrder(): List<String> {
+        val defaults = defaultCategoryOrder()
+        val raw = prefs.getString(KEY_CATEGORY_ORDER, null) ?: return defaults
+        return try {
+            val arr = JSONArray(raw)
+            val saved = List(arr.length()) { idx -> arr.getString(idx) }
+            val validSet = defaults.toSet()
+            val merged = saved.filter { it in validSet }.toMutableList()
+            defaults.forEach { if (it !in merged) merged.add(it) }
+            merged
+        } catch (_: Exception) {
+            defaults
+        }
+    }
+
+    fun saveCategoryOrder(order: List<String>) {
+        val arr = JSONArray()
+        order.forEach { arr.put(it) }
+        prefs.edit().putString(KEY_CATEGORY_ORDER, arr.toString()).apply()
+    }
+
     companion object {
+        const val ALL_CATEGORY_KEY = "全部"
         private const val KEY_FAVORITES = "favorite_station_ids_v1"
         private const val KEY_RECENTS = "recent_station_ids_v1"
         private const val KEY_THEME = "selected_theme_v1"
+        private const val KEY_CATEGORY_ORDER = "category_order_v1"
     }
 }

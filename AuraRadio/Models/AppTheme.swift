@@ -12,7 +12,7 @@ enum AppTheme: String, CaseIterable, Identifiable {
         switch self {
         case .ghibli: return "风之谷"
         case .nagrand: return "纳格兰"
-        case .hitfm: return "HitFM 88.7"
+        case .hitfm: return "HitFM"
         case .midnightVinyl: return "深夜黑胶"
         }
     }
@@ -124,12 +124,7 @@ enum AppTheme: String, CaseIterable, Identifiable {
     }
 
     var titleDesign: Font.Design {
-        switch self {
-        case .ghibli: return .rounded
-        case .nagrand: return .serif
-        case .hitfm: return .monospaced
-        case .midnightVinyl: return .serif
-        }
+        .rounded
     }
 
     var previewColors: [Color] {

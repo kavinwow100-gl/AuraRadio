@@ -51,6 +51,7 @@ import com.auraradio.android.model.AppTheme
 import com.auraradio.android.model.RootTab
 import com.auraradio.android.playback.AmbientSoundscape
 import com.auraradio.android.playback.EqPreset
+import com.auraradio.android.ui.components.CategoryOrderSheet
 import com.auraradio.android.ui.components.EqualizerSheet
 import com.auraradio.android.ui.components.MiniPlayerBar
 import com.auraradio.android.ui.components.NowPlayingDialog
@@ -69,6 +70,7 @@ fun AuraRadioApp(viewModel: RadioViewModel) {
     val theme by viewModel.theme.collectAsState()
     val favoriteIds by viewModel.favoriteIds.collectAsState()
     val recentIds by viewModel.recentIds.collectAsState()
+    val categoryOrder by viewModel.categoryOrder.collectAsState()
     val localTracks by viewModel.localTracks.collectAsState()
     val importMessage by viewModel.importMessage.collectAsState()
     val isImporting by viewModel.isImporting.collectAsState()
@@ -81,6 +83,7 @@ fun AuraRadioApp(viewModel: RadioViewModel) {
     var showThemePicker by remember { mutableStateOf(false) }
     var showEqualizer by remember { mutableStateOf(false) }
     var showSleepTimer by remember { mutableStateOf(false) }
+    var showCategoryOrder by remember { mutableStateOf(false) }
 
     val favoriteStations = remember(favoriteIds) { viewModel.favoriteStations() }
     val recentStations = remember(recentIds) { viewModel.recentStations() }
@@ -110,40 +113,30 @@ fun AuraRadioApp(viewModel: RadioViewModel) {
                 .fillMaxSize()
                 .statusBarsPadding()
         ) {
-            // Top Header Bar
+            // Top Header Bar (unified single-line layout across all 4 themes)
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 10.dp),
+                    .height(60.dp)
+                    .padding(horizontal = 16.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Column(modifier = Modifier.weight(1f)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(
-                            text = if (theme == AppTheme.HITFM) "AURA FM 88.7" else "风听电台",
-                            fontSize = 22.sp,
-                            fontWeight = FontWeight.Bold,
-                            fontFamily = theme.titleFontFamily,
-                            color = theme.primaryText
-                        )
-                        if (theme == AppTheme.HITFM) {
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text(
-                                text = "LIVE",
-                                fontSize = 9.sp,
-                                fontWeight = FontWeight.Black,
-                                color = Color.White,
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(50))
-                                    .background(theme.accent)
-                                    .padding(horizontal = 6.dp, vertical = 2.dp)
-                            )
-                        }
-                    }
+                    Text(
+                        text = "风听电台",
+                        fontSize = 21.sp,
+                        fontWeight = FontWeight.Bold,
+                        fontFamily = theme.titleFontFamily,
+                        color = theme.primaryText,
+                        maxLines = 1,
+                        softWrap = false
+                    )
                     Text(
                         text = theme.subtitle,
                         fontSize = 11.sp,
-                        color = theme.secondaryText
+                        color = theme.secondaryText,
+                        maxLines = 1,
+                        softWrap = false
                     )
                 }
 
@@ -201,6 +194,7 @@ fun AuraRadioApp(viewModel: RadioViewModel) {
                 // One-tap Theme Switcher pill (Tap = instant cycle, Long Press = picker sheet)
                 Row(
                     modifier = Modifier
+                        .height(36.dp)
                         .shadow(6.dp, RoundedCornerShape(50))
                         .clip(RoundedCornerShape(50))
                         .background(theme.accent)
@@ -208,12 +202,19 @@ fun AuraRadioApp(viewModel: RadioViewModel) {
                             onClick = { viewModel.cycleTheme() },
                             onLongClick = { showThemePicker = true }
                         )
-                        .padding(horizontal = 11.dp, vertical = 8.dp),
+                        .padding(horizontal = 11.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Icon(theme.iconVector(), contentDescription = null, tint = Color.White, modifier = Modifier.size(14.dp))
                     Spacer(modifier = Modifier.width(5.dp))
-                    Text(theme.displayName, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                    Text(
+                        text = theme.displayName,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = Color.White,
+                        maxLines = 1,
+                        softWrap = false
+                    )
                 }
             }
 
@@ -224,13 +225,16 @@ fun AuraRadioApp(viewModel: RadioViewModel) {
                         theme = theme,
                         categories = viewModel.categories,
                         allStations = viewModel.allStations,
+                        categoryOrder = categoryOrder,
+                        stationCountProvider = { viewModel.stationCountForCategory(it) },
                         favoriteIds = favoriteIds,
                         playback = playback,
                         loadError = viewModel.loadError,
                         onPlayStation = { st, q -> viewModel.playStation(st, q) },
                         onTogglePlayPause = { viewModel.togglePlayPause() },
                         onToggleFavorite = { viewModel.toggleFavorite(it) },
-                        onPlayRandom = { viewModel.playRandomStation() }
+                        onPlayRandom = { viewModel.playRandomStation() },
+                        onOpenCategoryOrder = { showCategoryOrder = true }
                     )
                     RootTab.FAVORITES -> FavoritesScreen(
                         theme = theme,
@@ -371,6 +375,19 @@ fun AuraRadioApp(viewModel: RadioViewModel) {
             formattedRemaining = playback.formattedSleepRemaining,
             onSetMinutes = { viewModel.setSleepTimerMinutes(it) },
             onDismiss = { showSleepTimer = false }
+        )
+    }
+
+    if (showCategoryOrder) {
+        CategoryOrderSheet(
+            theme = theme,
+            categoryOrder = categoryOrder,
+            stationCountProvider = { viewModel.stationCountForCategory(it) },
+            onMoveUp = { viewModel.moveCategoryUp(it) },
+            onMoveDown = { viewModel.moveCategoryDown(it) },
+            onMoveToTop = { viewModel.moveCategoryToTop(it) },
+            onReset = { viewModel.resetCategoryOrder() },
+            onDismiss = { showCategoryOrder = false }
         )
     }
 }
