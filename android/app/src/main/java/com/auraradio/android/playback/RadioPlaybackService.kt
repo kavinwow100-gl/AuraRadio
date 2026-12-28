@@ -5,6 +5,7 @@ import android.content.Intent
 import androidx.annotation.OptIn
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
+import androidx.media3.common.ForwardingPlayer
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DefaultDataSource
@@ -14,11 +15,13 @@ import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
 import com.auraradio.android.MainActivity
+import kotlin.random.Random
 
 class RadioPlaybackService : MediaSessionService() {
 
     private var mediaSession: MediaSession? = null
     private lateinit var player: ExoPlayer
+    private val radioHistory = ArrayDeque<Int>()
 
     @OptIn(UnstableApi::class)
     override fun onCreate() {
@@ -69,7 +72,63 @@ class RadioPlaybackService : MediaSessionService() {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
-        mediaSession = MediaSession.Builder(this, player)
+        val sessionPlayer = object : ForwardingPlayer(player) {
+            private fun isCurrentRadio(): Boolean {
+                return currentMediaItem?.mediaMetadata?.extras?.getString("aura_kind") == "radio"
+            }
+
+            private fun seekToRandomRadioStation() {
+                val count = mediaItemCount
+                if (count <= 1) {
+                    super.seekToNext()
+                    return
+                }
+                val currentIdx = currentMediaItemIndex
+                if (currentIdx in 0 until count) {
+                    radioHistory.addLast(currentIdx)
+                    if (radioHistory.size > 30) radioHistory.removeFirst()
+                }
+                var nextIdx = Random.nextInt(count)
+                if (nextIdx == currentIdx) {
+                    nextIdx = (currentIdx + 1 + Random.nextInt(count - 1)) % count
+                }
+                super.seekTo(nextIdx, 0L)
+                super.prepare()
+                super.play()
+            }
+
+            private fun seekToPreviousRadioStation() {
+                val count = mediaItemCount
+                while (radioHistory.isNotEmpty()) {
+                    val prevIdx = radioHistory.removeLast()
+                    if (prevIdx in 0 until count && prevIdx != currentMediaItemIndex) {
+                        super.seekTo(prevIdx, 0L)
+                        super.prepare()
+                        super.play()
+                        return
+                    }
+                }
+                super.seekToPrevious()
+            }
+
+            override fun seekToNext() {
+                if (isCurrentRadio()) seekToRandomRadioStation() else super.seekToNext()
+            }
+
+            override fun seekToNextMediaItem() {
+                if (isCurrentRadio()) seekToRandomRadioStation() else super.seekToNextMediaItem()
+            }
+
+            override fun seekToPrevious() {
+                if (isCurrentRadio()) seekToPreviousRadioStation() else super.seekToPrevious()
+            }
+
+            override fun seekToPreviousMediaItem() {
+                if (isCurrentRadio()) seekToPreviousRadioStation() else super.seekToPreviousMediaItem()
+            }
+        }
+
+        mediaSession = MediaSession.Builder(this, sessionPlayer)
             .setSessionActivity(sessionActivityPendingIntent)
             .build()
     }

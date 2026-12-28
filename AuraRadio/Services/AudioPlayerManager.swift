@@ -78,6 +78,7 @@ final class AudioPlayerManager: NSObject, ObservableObject {
     private var failedToEndObserver: NSObjectProtocol?
 
     private var stationQueue: [RadioStation] = []
+    private var radioHistory: [RadioStation] = []
     private var localQueue: [LocalTrack] = []
     private var retryCount: Int = 0
     private var maxRetries: Int = 2
@@ -176,7 +177,13 @@ final class AudioPlayerManager: NSObject, ObservableObject {
 
     // MARK: - Radio Playback
 
-    func playStation(_ station: RadioStation, in queue: [RadioStation]? = nil) {
+    func playStation(_ station: RadioStation, in queue: [RadioStation]? = nil, recordHistory: Bool = true) {
+        if recordHistory, case .radio(let previous) = source, previous.id != station.id {
+            radioHistory.append(previous)
+            if radioHistory.count > 30 {
+                radioHistory.removeFirst()
+            }
+        }
         if let queue = queue, !queue.isEmpty {
             stationQueue = queue
         } else if stationQueue.isEmpty, let repo = repository {
@@ -395,8 +402,26 @@ final class AudioPlayerManager: NSObject, ObservableObject {
     }
 
     func playRandomStation() {
-        guard let all = repository?.allStations, let picked = all.randomElement() else { return }
+        guard let all = repository?.allStations, !all.isEmpty else { return }
+        let candidates = all.filter { $0.id != currentStation?.id }
+        let picked = (candidates.isEmpty ? all : candidates).randomElement() ?? all[0]
         playStation(picked, in: all)
+    }
+
+    func playRandomNextFromLockScreen() {
+        let pool = stationQueue.count > 1 ? stationQueue : (repository?.allStations ?? [])
+        guard !pool.isEmpty else { return }
+        let candidates = pool.filter { $0.id != currentStation?.id }
+        let picked = (candidates.isEmpty ? pool : candidates).randomElement() ?? pool[0]
+        playStation(picked, in: pool)
+    }
+
+    func playPreviousFromLockScreen() {
+        if isPlayingRadio, let last = radioHistory.popLast() {
+            playStation(last, in: stationQueue, recordHistory: false)
+        } else {
+            playPrevious()
+        }
     }
 
     // MARK: - Sleep Timer (with 15s gentle fade-out)
@@ -682,13 +707,23 @@ final class AudioPlayerManager: NSObject, ObservableObject {
 
         center.nextTrackCommand.isEnabled = true
         center.nextTrackCommand.addTarget { [weak self] _ in
-            self?.playNext()
+            guard let self = self else { return .commandFailed }
+            if self.isPlayingRadio {
+                self.playRandomNextFromLockScreen()
+            } else {
+                self.playNext()
+            }
             return .success
         }
 
         center.previousTrackCommand.isEnabled = true
         center.previousTrackCommand.addTarget { [weak self] _ in
-            self?.playPrevious()
+            guard let self = self else { return .commandFailed }
+            if self.isPlayingRadio {
+                self.playPreviousFromLockScreen()
+            } else {
+                self.playPrevious()
+            }
             return .success
         }
 

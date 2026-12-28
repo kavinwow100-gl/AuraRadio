@@ -357,7 +357,11 @@ class RadioViewModel(application: Application) : AndroidViewModel(application) {
     // MARK: - Playback Controls
 
     fun playStation(station: RadioStation, queue: List<RadioStation> = allStations) {
-        val finalQueue = if (queue.isNotEmpty()) queue else listOf(station)
+        val finalQueue = when {
+            queue.size > 1 -> queue
+            allStations.isNotEmpty() -> allStations
+            else -> listOf(station)
+        }
         val startIdx = finalQueue.indexOfFirst { it.id == station.id }.coerceAtLeast(0)
         activeStationQueue = finalQueue
         retryCount = 0
@@ -482,11 +486,21 @@ class RadioViewModel(application: Application) : AndroidViewModel(application) {
 
     fun playNext() {
         val ctrl = mediaController ?: return
+        if (_playback.value.isRadio) {
+            val count = ctrl.mediaItemCount
+            if (count > 0) {
+                val nextIdx = (ctrl.currentMediaItemIndex + 1) % count
+                ctrl.seekTo(nextIdx, 0L)
+                ctrl.prepare()
+                ctrl.play()
+            } else if (activeStationQueue.isNotEmpty()) {
+                playStation(activeStationQueue.first(), activeStationQueue)
+            }
+            return
+        }
         if (ctrl.hasNextMediaItem()) {
             ctrl.seekToNextMediaItem()
             ctrl.play()
-        } else if (_playback.value.isRadio && activeStationQueue.isNotEmpty()) {
-            playStation(activeStationQueue.first(), activeStationQueue)
         } else if (_playback.value.isLocal && activeLocalQueue.isNotEmpty()) {
             playLocalTrack(activeLocalQueue.first(), activeLocalQueue)
         }
@@ -494,6 +508,18 @@ class RadioViewModel(application: Application) : AndroidViewModel(application) {
 
     fun playPrevious() {
         val ctrl = mediaController ?: return
+        if (_playback.value.isRadio) {
+            val count = ctrl.mediaItemCount
+            if (count > 0) {
+                val prevIdx = (ctrl.currentMediaItemIndex - 1 + count) % count
+                ctrl.seekTo(prevIdx, 0L)
+                ctrl.prepare()
+                ctrl.play()
+            } else if (activeStationQueue.isNotEmpty()) {
+                playStation(activeStationQueue.last(), activeStationQueue)
+            }
+            return
+        }
         if (_playback.value.isLocal && ctrl.currentPosition > 4000L) {
             ctrl.seekTo(0L)
             return
@@ -501,8 +527,6 @@ class RadioViewModel(application: Application) : AndroidViewModel(application) {
         if (ctrl.hasPreviousMediaItem()) {
             ctrl.seekToPreviousMediaItem()
             ctrl.play()
-        } else if (_playback.value.isRadio && activeStationQueue.isNotEmpty()) {
-            playStation(activeStationQueue.last(), activeStationQueue)
         } else if (_playback.value.isLocal && activeLocalQueue.isNotEmpty()) {
             playLocalTrack(activeLocalQueue.last(), activeLocalQueue)
         }
