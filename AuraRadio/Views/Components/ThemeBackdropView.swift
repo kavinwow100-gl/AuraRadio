@@ -190,9 +190,12 @@ struct ThemeBackdropView: View {
                 // Glowing lime-gold forest fireflies
                 for i in 0..<26 {
                     let seed = Double(i) * 2.41
-                    let px = w * CGFloat((seed * 0.37).truncatingRemainder(dividingBy: 1.0)) + CGFloat(sin(t * 0.65 + seed) * 20)
-                    let py = h * (0.20 + CGFloat((seed * 0.43).truncatingRemainder(dividingBy: 0.70))) + CGFloat(cos(t * 0.55 + seed) * 14)
-                    let pulse = 0.20 + 0.75 * abs(sin(t * (1.2 + Double(i % 4) * 0.35) + seed))
+                    let fx = (seed * 0.37).truncatingRemainder(dividingBy: 1.0)
+                    let fy = (seed * 0.43).truncatingRemainder(dividingBy: 0.70)
+                    let px = w * CGFloat(fx) + CGFloat(sin(t * 0.65 + seed) * 20.0)
+                    let py = h * CGFloat(0.20 + fy) + CGFloat(cos(t * 0.55 + seed) * 14.0)
+                    let pulseSpeed = 1.2 + Double(i % 4) * 0.35
+                    let pulse = 0.20 + 0.75 * abs(sin(t * pulseSpeed + seed))
                     let glowR = CGFloat(9 + (i % 3) * 4)
                     ctx.fill(
                         Path(ellipseIn: CGRect(x: px - glowR, y: py - glowR, width: glowR * 2, height: glowR * 2)),
@@ -435,9 +438,13 @@ struct ThemeBackdropView: View {
                     let baseY = h * (0.14 + CGFloat(band) * 0.07)
                     aurora.move(to: CGPoint(x: 0, y: baseY))
                     var x: CGFloat = 0
+                    let speed = 0.45 + Double(band) * 0.15
+                    let phaseOffset = Double(band)
                     while x <= w {
                         let norm = Double(x / w)
-                        let y = baseY + CGFloat(sin(norm * .pi * 2.2 + t * (0.45 + Double(band) * 0.15) + Double(band)) * 22)
+                        let angle = norm * Double.pi * 2.2 + t * speed + phaseOffset
+                        let waveOffset = CGFloat(sin(angle) * 22.0)
+                        let y = baseY + waveOffset
                         aurora.addLine(to: CGPoint(x: x, y: y))
                         x += 12
                     }
@@ -501,8 +508,10 @@ struct ThemeBackdropView: View {
                     var x: CGFloat = 0
                     while x <= w {
                         let norm = Double(x / w)
-                        let env = sin(norm * .pi)
-                        let y = baseY + CGFloat(sin(norm * .pi * 2.0 * freq + t * speed) * env) * amp
+                        let env = sin(norm * Double.pi)
+                        let angle = norm * Double.pi * 2.0 * freq + t * speed
+                        let offset = CGFloat(sin(angle) * env) * amp
+                        let y = baseY + offset
                         if x == 0 { path.move(to: CGPoint(x: x, y: y)) } else { path.addLine(to: CGPoint(x: x, y: y)) }
                         x += 8
                     }
