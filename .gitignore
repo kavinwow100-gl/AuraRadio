@@ -23,5 +23,10 @@ android/local.properties
 *.aab
 dist-android/
 
+# Windows Electron
+windows/node_modules/
+windows/dist/
+*.exe
+
 # Local raw source backup (not needed by iOS app)
 MINI4732_stations_sanitized.txt

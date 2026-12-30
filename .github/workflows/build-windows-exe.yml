@@ -1,0 +1,54 @@
+name: Build Windows 64-bit EXE (AuraRadio)
+
+on:
+  push:
+    branches:
+      - main
+      - master
+    paths:
+      - 'windows/**'
+      - 'stations.json'
+      - '.github/workflows/build-windows-exe.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: build-windows-exe-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-win64:
+    name: Build Windows 64-bit Portable EXE
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Sync stations.json into Windows assets
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force windows/assets | Out-Null
+          Copy-Item -Force stations.json windows/assets/stations.json
+          Get-Item windows/assets/stations.json | Select-Object Name, Length
+
+      - name: Setup Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Install dependencies
+        working-directory: windows
+        run: npm install --no-audit --no-fund
+
+      - name: Build Windows x64 Portable EXE
+        working-directory: windows
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+        run: npm run build:win64
+
+      - name: Upload AuraRadio-Windows-x64.exe artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: AuraRadio-Windows-x64-EXE
+          path: windows/dist/AuraRadio-Windows-x64.exe
+          retention-days: 30
