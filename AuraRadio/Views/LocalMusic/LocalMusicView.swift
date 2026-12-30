@@ -29,8 +29,10 @@ struct LocalMusicView: View {
                 Button {
                     showFileImporter = true
                 } label: {
-                    Label("导入 MP3 / FLAC", systemImage: "folder.badge.plus")
+                    Label("导入本地音频", systemImage: "folder.badge.plus")
                         .font(.subheadline.weight(.semibold))
+                        .lineLimit(1)
+                        .fixedSize(horizontal: true, vertical: false)
                         .padding(.horizontal, 14)
                         .padding(.vertical, 10)
                         .background(theme.accent)
@@ -133,13 +135,13 @@ struct LocalMusicView: View {
                             .font(.system(.title3, design: theme.titleDesign).bold())
                             .foregroundColor(theme.primaryText)
 
-                        Text("支持原生硬解无损 FLAC、MP3、M4A、WAV、AIFF，并支持 6 段实时均衡器与空间混响音效。")
+                        Text("支持原生解码 MP3、FLAC、M4A、ALAC、AAC、WAV、AIFF、CAF、M4B 有声书、OPUS、MP4 音频等格式，支持 6 段均衡器与空间混响。")
                             .font(.subheadline)
                             .foregroundColor(theme.secondaryText)
                             .multilineTextAlignment(.center)
 
                         VStack(alignment: .leading, spacing: 8) {
-                            Label("方式一：点击上方「导入 MP3 / FLAC」从 iPhone 文件 App 批量选择", systemImage: "1.circle.fill")
+                            Label("方式一：点击上方「导入本地音频」从 iPhone 文件 App 批量选择", systemImage: "1.circle.fill")
                             Label("方式二：在「文件」App → 我的 iPhone → 风听电台 中直接拷入歌曲，再点右上角刷新", systemImage: "2.circle.fill")
                         }
                         .font(.caption)

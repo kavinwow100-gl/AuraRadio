@@ -52,6 +52,7 @@ class StationRepository(private val context: Context) {
 
                     val isHttps = if (stObj.has("https")) stObj.optBoolean("https") else url.startsWith("https://", true)
                     val isHls = if (stObj.has("hls")) stObj.optBoolean("hls") else url.contains(".m3u8", true)
+                    val countryCode = stObj.optString("country", "CN").trim().uppercase().ifBlank { "CN" }
                     val id = "$catName|$name|$url|$c-$s"
 
                     val station = RadioStation(
@@ -59,6 +60,7 @@ class StationRepository(private val context: Context) {
                         name = name,
                         url = url,
                         category = catName,
+                        countryCode = countryCode,
                         isHttps = isHttps,
                         isHls = isHls
                     )
@@ -140,6 +142,13 @@ class StationRepository(private val context: Context) {
         prefs.edit().putStringSet(KEY_REMOVED_STATIONS, ids).apply()
     }
 
+    fun getLastPlayedStationId(): String? =
+        prefs.getString(KEY_LAST_STATION, null)
+
+    fun saveLastPlayedStationId(stationId: String) {
+        prefs.edit().putString(KEY_LAST_STATION, stationId).apply()
+    }
+
     companion object {
         const val ALL_CATEGORY_KEY = "全部"
         private const val KEY_FAVORITES = "favorite_station_ids_v1"
@@ -147,5 +156,6 @@ class StationRepository(private val context: Context) {
         private const val KEY_THEME = "selected_theme_v1"
         private const val KEY_CATEGORY_ORDER = "category_order_v2"
         private const val KEY_REMOVED_STATIONS = "removed_station_ids_v1"
+        private const val KEY_LAST_STATION = "last_played_station_id_v1"
     }
 }

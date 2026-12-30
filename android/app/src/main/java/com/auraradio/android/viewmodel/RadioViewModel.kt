@@ -16,6 +16,7 @@ import androidx.media3.session.SessionToken
 import com.auraradio.android.data.LocalMusicRepository
 import com.auraradio.android.data.StationRepository
 import com.auraradio.android.model.AppTheme
+import com.auraradio.android.model.CountryFilterOption
 import com.auraradio.android.model.LocalPlayMode
 import com.auraradio.android.model.LocalTrack
 import com.auraradio.android.model.RadioStation
@@ -70,7 +71,7 @@ data class PlaybackUiState(
             currentLocalTrack != null -> {
                 "${currentLocalTrack.artist} · ${currentLocalTrack.formatBadge}"
             }
-            else -> "全球 1850+ 电台 · 支持离线 MP3/FLAC"
+            else -> "全球 2800+ 电台 · 支持多格式本地音频"
         }
 
     val isSleepTimerActive: Boolean get() = sleepRemainingSeconds > 0
@@ -141,8 +142,26 @@ class RadioViewModel(application: Application) : AndroidViewModel(application) {
     private var retryCount: Int = 0
 
     init {
+        restoreLastPlayedStation()
         connectToService()
         startProgressTicker()
+    }
+
+    private fun restoreLastPlayedStation() {
+        val savedId = stationRepo.getLastPlayedStationId() ?: return
+        if (savedId in _removedStationIds.value) return
+        val station = stationRepo.findStationById(savedId) ?: return
+        activeStationQueue = _allStations.value
+        _playback.update {
+            it.copy(
+                isRadio = true,
+                isLocal = false,
+                currentStation = station,
+                currentLocalTrack = null,
+                isPlaying = false,
+                isBuffering = false
+            )
+        }
     }
 
     private fun connectToService() {
@@ -241,6 +260,7 @@ class RadioViewModel(application: Application) : AndroidViewModel(application) {
                 ?: stationRepo.findStationById(itemId)
             if (station != null) {
                 recordRecent(station)
+                stationRepo.saveLastPlayedStationId(station.id)
                 _playback.update {
                     it.copy(
                         isRadio = true,
@@ -328,6 +348,17 @@ class RadioViewModel(application: Application) : AndroidViewModel(application) {
     fun stationsForCategory(key: String): List<RadioStation> {
         if (key == StationRepository.ALL_CATEGORY_KEY) return _allStations.value
         return _categories.value.firstOrNull { it.name == key }?.stations ?: emptyList()
+    }
+
+    fun countriesForCategory(key: String): List<CountryFilterOption> {
+        val base = stationsForCategory(key)
+        val counts = linkedMapOf<String, Int>()
+        base.forEach { st ->
+            counts[st.countryCode] = (counts[st.countryCode] ?: 0) + 1
+        }
+        return counts.entries
+            .map { CountryFilterOption(it.key, it.value) }
+            .sortedWith(compareByDescending<CountryFilterOption> { it.count }.thenBy { it.code })
     }
 
     fun startStationScan(stations: List<RadioStation>) = scanner.startScan(stations)
@@ -419,6 +450,7 @@ class RadioViewModel(application: Application) : AndroidViewModel(application) {
         activeStationQueue = finalQueue
         retryCount = 0
         recordRecent(station)
+        stationRepo.saveLastPlayedStationId(station.id)
 
         _playback.update {
             it.copy(
@@ -526,6 +558,11 @@ class RadioViewModel(application: Application) : AndroidViewModel(application) {
         if (ctrl == null) return
 
         if (cur.errorMessage != null && cur.currentStation != null) {
+            playStation(cur.currentStation, activeStationQueue.ifEmpty { _allStations.value })
+            return
+        }
+
+        if (ctrl.mediaItemCount == 0 && cur.currentStation != null) {
             playStation(cur.currentStation, activeStationQueue.ifEmpty { _allStations.value })
             return
         }

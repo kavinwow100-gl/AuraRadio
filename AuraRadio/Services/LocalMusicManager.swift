@@ -7,12 +7,19 @@ final class LocalMusicManager: ObservableObject {
     @Published var isImporting: Bool = false
     @Published var importMessage: String?
 
-    static let supportedExtensions: Set<String> = ["mp3", "flac", "m4a", "aac", "wav", "aiff", "aif", "caf"]
+    static let supportedExtensions: Set<String> = [
+        "mp3", "flac", "m4a", "m4b", "m4r", "alac", "aac", "wav",
+        "aiff", "aif", "aifc", "caf", "opus", "ogg", "mp4", "3gp",
+        "amr", "ac3", "eac3", "au", "snd", "mp2", "adts"
+    ]
 
     static var supportedContentTypes: [UTType] {
-        var types: [UTType] = [.mp3, .mpeg4Audio, .wav, .aiff, .audio]
-        if let flac = UTType(filenameExtension: "flac") {
-            types.insert(flac, at: 1)
+        var types: [UTType] = [.audio, .mp3, .mpeg4Audio, .wav, .aiff, .mpeg4Movie]
+        let extraExts = ["flac", "alac", "m4b", "m4r", "caf", "opus", "ogg", "aac", "amr", "3gp", "ac3", "au"]
+        for ext in extraExts {
+            if let ut = UTType(filenameExtension: ext), !types.contains(ut) {
+                types.append(ut)
+            }
         }
         return types
     }
@@ -79,7 +86,7 @@ final class LocalMusicManager: ObservableObject {
             self.scanDirectoriesAndPublish(
                 importedNotice: importedCount > 0
                     ? "已导入 \(importedCount) 首本地音频" + (skippedCount > 0 ? "（跳过 \(skippedCount) 个不支持文件）" : "")
-                    : "未能导入所选文件，请确认格式为 MP3 / FLAC / M4A / WAV"
+                    : "未能导入所选文件，支持 MP3 / FLAC / M4A / ALAC / WAV / AAC / AIFF / CAF / M4B / OPUS / MP4 等音频"
             )
         }
     }

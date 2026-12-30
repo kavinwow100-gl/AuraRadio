@@ -6,15 +6,19 @@ struct RadioListView: View {
     @EnvironmentObject var player: AudioPlayerManager
     @EnvironmentObject var themeManager: ThemeManager
 
-    @State private var selectedCategoryKey: String = StationRepository.allCategoryKey
+    @Binding var selectedCategoryKey: String
+    @State private var selectedCountryCode: String? = nil
     @State private var searchText: String = ""
     @State private var showCategoryOrderSheet: Bool = false
-    @State private var showScannerSheet: Bool = false
 
     private var theme: AppTheme { themeManager.current }
 
+    private var availableCountries: [CountryFilterOption] {
+        repository.countries(for: selectedCategoryKey)
+    }
+
     private var filteredStations: [RadioStation] {
-        repository.stations(for: selectedCategoryKey, searchText: searchText)
+        repository.stations(for: selectedCategoryKey, countryCode: selectedCountryCode, searchText: searchText)
     }
 
     var body: some View {
@@ -86,27 +90,16 @@ struct RadioListView: View {
                                 isSelected: selectedCategoryKey == key
                             ) {
                                 selectedCategoryKey = key
+                                let validCodes = Set(repository.countries(for: key).map { $0.code })
+                                if let cur = selectedCountryCode, !validCodes.contains(cur) {
+                                    selectedCountryCode = nil
+                                }
                             }
                         }
                     }
                     .padding(.leading, 16)
                     .padding(.trailing, 4)
                 }
-
-                Button {
-                    showScannerSheet = true
-                    UIImpactFeedbackGenerator(style: .light).impactOccurred()
-                } label: {
-                    Image(systemName: "stethoscope")
-                        .font(.caption.weight(.bold))
-                        .foregroundColor(theme.primaryText)
-                        .frame(width: 34, height: 34)
-                        .background(theme.cardBackground)
-                        .clipShape(Circle())
-                        .overlay(Circle().stroke(theme.cardBorder, lineWidth: 1))
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel("扫描失效电台")
 
                 Button {
                     showCategoryOrderSheet = true
@@ -123,6 +116,32 @@ struct RadioListView: View {
                 .buttonStyle(.plain)
                 .padding(.trailing, 16)
                 .accessibilityLabel("调整分类顺序")
+            }
+
+            // Dynamic Country/Region Filter Bar (auto-appears when category spans 2+ countries)
+            if availableCountries.count > 1 {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 6) {
+                        countryChip(
+                            label: "🌍 全部国家",
+                            count: repository.stationCount(for: selectedCategoryKey),
+                            isSelected: selectedCountryCode == nil
+                        ) {
+                            selectedCountryCode = nil
+                        }
+
+                        ForEach(availableCountries) { item in
+                            countryChip(
+                                label: item.displayLabel,
+                                count: item.count,
+                                isSelected: selectedCountryCode == item.code
+                            ) {
+                                selectedCountryCode = item.code
+                            }
+                        }
+                    }
+                    .padding(.horizontal, 16)
+                }
             }
 
             // Load error or Station List
@@ -147,8 +166,9 @@ struct RadioListView: View {
                     Text("没有找到匹配「\(searchText)」的电台")
                         .font(.subheadline)
                         .foregroundColor(theme.secondaryText)
-                    Button("清空搜索") {
+                    Button("清空筛选") {
                         searchText = ""
+                        selectedCountryCode = nil
                         selectedCategoryKey = StationRepository.allCategoryKey
                     }
                     .font(.subheadline.weight(.semibold))
@@ -192,17 +212,40 @@ struct RadioListView: View {
                 .environmentObject(repository)
                 .environmentObject(themeManager)
         }
-        .sheet(isPresented: $showScannerSheet) {
-            StationScannerSheet(currentCategoryKey: selectedCategoryKey)
-                .environmentObject(repository)
-                .environmentObject(player)
-                .environmentObject(themeManager)
-        }
         .onAppear {
             if let first = repository.categoryOrder.first, !repository.categoryOrder.contains(selectedCategoryKey) {
                 selectedCategoryKey = first
             }
         }
+    }
+
+    private func countryChip(
+        label: String,
+        count: Int,
+        isSelected: Bool,
+        action: @escaping () -> Void
+    ) -> some View {
+        Button(action: action) {
+            HStack(spacing: 4) {
+                Text(label)
+                    .font(.system(size: 11, weight: .semibold))
+                    .lineLimit(1)
+                Text("\(count)")
+                    .font(.system(size: 10, weight: .medium, design: .monospaced))
+                    .opacity(0.75)
+                    .lineLimit(1)
+            }
+            .fixedSize(horizontal: true, vertical: false)
+            .padding(.horizontal, 10)
+            .frame(height: 28)
+            .background(isSelected ? theme.secondaryAccent : theme.cardBackground.opacity(0.85))
+            .foregroundColor(isSelected ? .white : theme.primaryText)
+            .clipShape(Capsule())
+            .overlay(
+                Capsule().stroke(isSelected ? theme.secondaryAccent : theme.cardBorder, lineWidth: 0.8)
+            )
+        }
+        .buttonStyle(.plain)
     }
 
     private func categoryChip(

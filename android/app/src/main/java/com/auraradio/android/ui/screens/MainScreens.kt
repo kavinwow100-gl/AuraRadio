@@ -65,6 +65,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.auraradio.android.data.StationRepository
 import com.auraradio.android.model.AppTheme
+import com.auraradio.android.model.CountryFilterOption
 import com.auraradio.android.model.LocalPlayMode
 import com.auraradio.android.model.LocalTrack
 import com.auraradio.android.model.RadioStation
@@ -80,6 +81,7 @@ fun RadioListScreen(
     categoryOrder: List<String>,
     selectedCategoryKey: String,
     onSelectCategory: (String) -> Unit,
+    availableCountries: List<CountryFilterOption>,
     stationCountProvider: (String) -> Int,
     favoriteIds: Set<String>,
     playback: PlaybackUiState,
@@ -88,19 +90,33 @@ fun RadioListScreen(
     onTogglePlayPause: () -> Unit,
     onToggleFavorite: (RadioStation) -> Unit,
     onPlayRandom: () -> Unit,
-    onOpenScanner: () -> Unit,
     onOpenCategoryOrder: () -> Unit
 ) {
+    var selectedCountryCode by rememberSaveable { mutableStateOf<String?>(null) }
     var searchText by rememberSaveable { mutableStateOf("") }
 
-    val filteredStations = remember(selectedCategoryKey, searchText, allStations, categories) {
-        val base = if (selectedCategoryKey == StationRepository.ALL_CATEGORY_KEY) allStations
+    // Clear country selection if newly selected category doesn't include it
+    val effectiveCountry = remember(selectedCountryCode, availableCountries) {
+        if (selectedCountryCode != null && availableCountries.any { it.code == selectedCountryCode }) {
+            selectedCountryCode
+        } else null
+    }
+
+    val filteredStations = remember(selectedCategoryKey, effectiveCountry, searchText, allStations, categories) {
+        var base = if (selectedCategoryKey == StationRepository.ALL_CATEGORY_KEY) allStations
         else categories.firstOrNull { it.name == selectedCategoryKey }?.stations ?: emptyList()
+
+        if (effectiveCountry != null) {
+            base = base.filter { it.countryCode == effectiveCountry }
+        }
 
         val q = searchText.trim()
         if (q.isEmpty()) base
         else base.filter {
-            it.name.contains(q, ignoreCase = true) || it.category.contains(q, ignoreCase = true)
+            it.name.contains(q, ignoreCase = true) ||
+                it.category.contains(q, ignoreCase = true) ||
+                it.countryLabel.contains(q, ignoreCase = true) ||
+                it.countryCode.contains(q, ignoreCase = true)
         }
     }
 
@@ -175,24 +191,6 @@ fun RadioListScreen(
 
             Box(
                 modifier = Modifier
-                    .padding(end = 6.dp)
-                    .size(34.dp)
-                    .clip(CircleShape)
-                    .background(theme.cardBackground)
-                    .border(1.dp, theme.cardBorder, CircleShape)
-                    .clickable(onClick = onOpenScanner),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    Icons.Rounded.CleaningServices,
-                    contentDescription = "扫描清理失效电台",
-                    tint = theme.primaryText,
-                    modifier = Modifier.size(16.dp)
-                )
-            }
-
-            Box(
-                modifier = Modifier
                     .padding(end = 16.dp)
                     .size(34.dp)
                     .clip(CircleShape)
@@ -207,6 +205,35 @@ fun RadioListScreen(
                     tint = theme.primaryText,
                     modifier = Modifier.size(18.dp)
                 )
+            }
+        }
+
+        // Dynamic Country/Region Filter Bar (auto-appears when category spans 2+ countries)
+        if (availableCountries.size > 1) {
+            Spacer(modifier = Modifier.height(8.dp))
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState())
+                    .padding(horizontal = 16.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                CountryChip(
+                    label = "🌍 全部国家",
+                    count = stationCountProvider(selectedCategoryKey),
+                    selected = effectiveCountry == null,
+                    theme = theme,
+                    onClick = { selectedCountryCode = null }
+                )
+                availableCountries.forEach { item ->
+                    CountryChip(
+                        label = item.displayLabel,
+                        count = item.count,
+                        selected = effectiveCountry == item.code,
+                        theme = theme,
+                        onClick = { selectedCountryCode = item.code }
+                    )
+                }
             }
         }
 
@@ -229,11 +256,12 @@ fun RadioListScreen(
                     Text("没有找到匹配「$searchText」的电台", color = theme.secondaryText, fontSize = 14.sp)
                     Spacer(modifier = Modifier.height(10.dp))
                     Text(
-                        text = "清空搜索",
+                        text = "清空筛选",
                         color = theme.accent,
                         fontWeight = FontWeight.Bold,
                         modifier = Modifier.clickable {
                             searchText = ""
+                            selectedCountryCode = null
                             onSelectCategory(StationRepository.ALL_CATEGORY_KEY)
                         }
                     )
@@ -467,7 +495,7 @@ fun LocalMusicScreen(
             ) {
                 Icon(Icons.Rounded.Add, contentDescription = null, tint = Color.White, modifier = Modifier.size(16.dp))
                 Spacer(modifier = Modifier.width(5.dp))
-                Text("导入 MP3/FLAC", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                Text("导入本地音频", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
             }
 
             Row(
@@ -567,7 +595,7 @@ fun LocalMusicScreen(
                 Icon(Icons.Rounded.LibraryMusic, contentDescription = null, tint = theme.accent, modifier = Modifier.size(48.dp))
                 Text("离线无损本地音乐库", fontSize = 18.sp, fontWeight = FontWeight.Bold, fontFamily = theme.titleFontFamily, color = theme.primaryText)
                 Text(
-                    "原生硬解无损 FLAC、MP3、WAV、M4A、OGG、Opus，搭配 K80 Pro 硬件级 5 段 EQ、重低音与空间混响音效。",
+                    "原生硬解无损 FLAC、MP3、WAV、M4A、ALAC、AAC、OGG、OPUS、AIFF、M4B、APE、WMA 等 20+ 种音频格式，搭配 K80 Pro 硬件级 5 段 EQ、重低音与空间混响。",
                     fontSize = 13.sp,
                     color = theme.secondaryText,
                     textAlign = TextAlign.Center
@@ -580,7 +608,7 @@ fun LocalMusicScreen(
                         .padding(14.dp),
                     verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    Text("• 点「导入 MP3/FLAC」从手机文件管理自由多选单曲", fontSize = 12.sp, color = theme.secondaryText)
+                    Text("• 点「导入本地音频」从手机文件管理自由多选单曲", fontSize = 12.sp, color = theme.secondaryText)
                     Text("• 点「扫描文件夹」直接选中 Music / Download 整目录一键入库", fontSize = 12.sp, color = theme.secondaryText)
                 }
             }
@@ -701,6 +729,43 @@ private fun CategoryChip(
         Text(
             text = label,
             fontSize = 12.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = if (selected) Color.White else theme.primaryText,
+            maxLines = 1,
+            softWrap = false
+        )
+        Spacer(modifier = Modifier.width(4.dp))
+        Text(
+            text = "$count",
+            fontSize = 10.sp,
+            color = (if (selected) Color.White else theme.secondaryText).copy(alpha = 0.8f),
+            maxLines = 1,
+            softWrap = false
+        )
+    }
+}
+
+@Composable
+private fun CountryChip(
+    label: String,
+    count: Int,
+    selected: Boolean,
+    theme: AppTheme,
+    onClick: () -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .height(28.dp)
+            .clip(RoundedCornerShape(50))
+            .background(if (selected) theme.secondaryAccent else theme.cardBackground.copy(alpha = 0.85f))
+            .border(0.8.dp, if (selected) theme.secondaryAccent else theme.cardBorder, RoundedCornerShape(50))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 10.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            text = label,
+            fontSize = 11.sp,
             fontWeight = FontWeight.SemiBold,
             color = if (selected) Color.White else theme.primaryText,
             maxLines = 1,

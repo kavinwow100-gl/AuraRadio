@@ -267,7 +267,7 @@ struct NowPlayingView: View {
                         )
                     )
                     .frame(width: 218, height: 218)
-                    .shadow(color: Color.black.opacity(theme == .ghibli ? 0.14 : 0.45), radius: 22, y: 12)
+                    .shadow(color: Color.black.opacity(theme.preferredColorScheme == .light ? 0.14 : 0.45), radius: 22, y: 12)
 
                 // Decorative vinyl grooves
                 ForEach([175.0, 145.0, 116.0], id: \.self) { d in

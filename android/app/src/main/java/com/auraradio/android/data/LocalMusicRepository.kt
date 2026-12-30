@@ -18,7 +18,12 @@ class LocalMusicRepository(private val context: Context) {
     private val internalDir: File
         get() = File(context.filesDir, "local_music").apply { if (!exists()) mkdirs() }
 
-    private val supportedExtensions = setOf("mp3", "flac", "m4a", "aac", "wav", "ogg", "opus", "ape", "aiff", "wma")
+    private val supportedExtensions = setOf(
+        "mp3", "flac", "m4a", "m4b", "m4r", "aac", "alac", "wav",
+        "ogg", "oga", "opus", "amr", "3gp", "mp4", "webm", "mka",
+        "mkv", "aiff", "aif", "aifc", "caf", "ac3", "eac3", "adts",
+        "mid", "midi", "ape", "wma", "wv"
+    )
 
     fun loadTracks(): List<LocalTrack> {
         val raw = prefs.getString(KEY_TRACKS, null) ?: return emptyList()

@@ -24,6 +24,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Bedtime
+import androidx.compose.material.icons.rounded.CleaningServices
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.FavoriteBorder
 import androidx.compose.material.icons.rounded.LibraryMusic
@@ -95,6 +96,9 @@ fun AuraRadioApp(viewModel: RadioViewModel) {
 
     val favoriteStations = remember(favoriteIds, allStations) { viewModel.favoriteStations() }
     val recentStations = remember(recentIds, removedStationIds) { viewModel.recentStations() }
+    val availableCountries = remember(selectedCategoryKey, categories, allStations) {
+        viewModel.countriesForCategory(selectedCategoryKey)
+    }
 
     val filePickerLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenMultipleDocuments()
@@ -152,7 +156,7 @@ fun AuraRadioApp(viewModel: RadioViewModel) {
                 val fxActive = ambientState.mode != AmbientSoundscape.OFF || eqState.preset != EqPreset.FLAT || eqState.bassBoostPercent > 0
                 Box(
                     modifier = Modifier
-                        .size(36.dp)
+                        .size(34.dp)
                         .clip(CircleShape)
                         .background(if (fxActive) theme.accent else theme.cardBackground)
                         .border(1.dp, theme.cardBorder, CircleShape)
@@ -163,46 +167,68 @@ fun AuraRadioApp(viewModel: RadioViewModel) {
                         Icons.Rounded.Tune,
                         contentDescription = "音效",
                         tint = if (fxActive) Color.White else theme.primaryText,
-                        modifier = Modifier.size(18.dp)
+                        modifier = Modifier.size(17.dp)
                     )
                 }
 
-                Spacer(modifier = Modifier.width(8.dp))
+                Spacer(modifier = Modifier.width(6.dp))
 
                 // Sleep Timer button
                 Row(
                     modifier = Modifier
-                        .height(36.dp)
+                        .height(34.dp)
                         .clip(RoundedCornerShape(50))
                         .background(if (playback.isSleepTimerActive) theme.accent else theme.cardBackground)
                         .border(1.dp, theme.cardBorder, RoundedCornerShape(50))
                         .clickable { showSleepTimer = true }
-                        .padding(horizontal = if (playback.isSleepTimerActive) 10.dp else 9.dp),
+                        .padding(horizontal = if (playback.isSleepTimerActive) 8.dp else 8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Icon(
                         Icons.Rounded.Bedtime,
                         contentDescription = "定时关机",
                         tint = if (playback.isSleepTimerActive) Color.White else theme.primaryText,
-                        modifier = Modifier.size(17.dp)
+                        modifier = Modifier.size(16.dp)
                     )
                     if (playback.isSleepTimerActive) {
-                        Spacer(modifier = Modifier.width(4.dp))
+                        Spacer(modifier = Modifier.width(3.dp))
                         Text(
                             text = playback.formattedSleepRemaining,
-                            fontSize = 11.sp,
+                            fontSize = 10.sp,
                             fontWeight = FontWeight.Bold,
-                            color = Color.White
+                            color = Color.White,
+                            maxLines = 1,
+                            softWrap = false
                         )
                     }
                 }
 
-                Spacer(modifier = Modifier.width(8.dp))
+                Spacer(modifier = Modifier.width(6.dp))
 
-                // One-tap Theme Switcher pill (Tap = instant cycle, Long Press = picker sheet)
+                // Station Scanner button (placed right beside Sleep Timer)
+                Box(
+                    modifier = Modifier
+                        .size(34.dp)
+                        .clip(CircleShape)
+                        .background(theme.cardBackground)
+                        .border(1.dp, theme.cardBorder, CircleShape)
+                        .clickable { showScanner = true },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        Icons.Rounded.CleaningServices,
+                        contentDescription = "电台扫描与清理",
+                        tint = theme.primaryText,
+                        modifier = Modifier.size(16.dp)
+                    )
+                }
+
+                Spacer(modifier = Modifier.width(6.dp))
+
+                // One-tap Theme Switcher pill (Tap = instant cycle, Long Press = full 12-theme picker)
                 Row(
                     modifier = Modifier
-                        .height(36.dp)
+                        .height(34.dp)
                         .shadow(6.dp, RoundedCornerShape(50))
                         .clip(RoundedCornerShape(50))
                         .background(theme.accent)
@@ -210,14 +236,14 @@ fun AuraRadioApp(viewModel: RadioViewModel) {
                             onClick = { viewModel.cycleTheme() },
                             onLongClick = { showThemePicker = true }
                         )
-                        .padding(horizontal = 11.dp),
+                        .padding(horizontal = 10.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Icon(theme.iconVector(), contentDescription = null, tint = Color.White, modifier = Modifier.size(14.dp))
-                    Spacer(modifier = Modifier.width(5.dp))
+                    Icon(theme.iconVector(), contentDescription = null, tint = Color.White, modifier = Modifier.size(13.dp))
+                    Spacer(modifier = Modifier.width(4.dp))
                     Text(
                         text = theme.displayName,
-                        fontSize = 12.sp,
+                        fontSize = 11.sp,
                         fontWeight = FontWeight.Bold,
                         color = Color.White,
                         maxLines = 1,
@@ -236,6 +262,7 @@ fun AuraRadioApp(viewModel: RadioViewModel) {
                         categoryOrder = categoryOrder,
                         selectedCategoryKey = selectedCategoryKey,
                         onSelectCategory = { selectedCategoryKey = it },
+                        availableCountries = availableCountries,
                         stationCountProvider = { viewModel.stationCountForCategory(it) },
                         favoriteIds = favoriteIds,
                         playback = playback,
@@ -244,7 +271,6 @@ fun AuraRadioApp(viewModel: RadioViewModel) {
                         onTogglePlayPause = { viewModel.togglePlayPause() },
                         onToggleFavorite = { viewModel.toggleFavorite(it) },
                         onPlayRandom = { viewModel.playRandomStation() },
-                        onOpenScanner = { showScanner = true },
                         onOpenCategoryOrder = { showCategoryOrder = true }
                     )
                     RootTab.FAVORITES -> FavoritesScreen(

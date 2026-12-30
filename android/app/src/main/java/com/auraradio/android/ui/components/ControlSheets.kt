@@ -23,6 +23,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.AcUnit
 import androidx.compose.material.icons.rounded.Air
 import androidx.compose.material.icons.rounded.Album
 import androidx.compose.material.icons.rounded.ArrowDownward
@@ -32,7 +33,11 @@ import androidx.compose.material.icons.rounded.BatteryChargingFull
 import androidx.compose.material.icons.rounded.Bedtime
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.CleaningServices
+import androidx.compose.material.icons.rounded.Cloud
+import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material.icons.rounded.DeleteSweep
+import androidx.compose.material.icons.rounded.Eco
+import androidx.compose.material.icons.rounded.FilterVintage
 import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.LocalFireDepartment
 import androidx.compose.material.icons.rounded.NightsStay
@@ -41,6 +46,7 @@ import androidx.compose.material.icons.rounded.RestartAlt
 import androidx.compose.material.icons.rounded.Restore
 import androidx.compose.material.icons.rounded.StopCircle
 import androidx.compose.material.icons.rounded.SwapVert
+import androidx.compose.material.icons.rounded.Train
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.VerticalAlignTop
 import androidx.compose.material.icons.rounded.VolumeOff
@@ -79,6 +85,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.auraradio.android.model.AppTheme
+import com.auraradio.android.model.ThemeGroup
 import com.auraradio.android.playback.AmbientSoundscape
 import com.auraradio.android.playback.AmbientUiState
 import com.auraradio.android.playback.EqPreset
@@ -91,9 +98,17 @@ import kotlin.math.roundToInt
 
 fun AppTheme.iconVector(): ImageVector = when (this) {
     AppTheme.GHIBLI -> Icons.Rounded.WbSunny
+    AppTheme.SPIRITED_AWAY -> Icons.Rounded.Train
+    AppTheme.TOTORO_NIGHT -> Icons.Rounded.Eco
+    AppTheme.LAPUTA_SKY -> Icons.Rounded.Cloud
     AppTheme.NAGRAND -> Icons.Rounded.AutoAwesome
+    AppTheme.DARNASSUS -> Icons.Rounded.DarkMode
+    AppTheme.ELWYNN_FOREST -> Icons.Rounded.WbSunny
+    AppTheme.ICECROWN -> Icons.Rounded.AcUnit
     AppTheme.HITFM -> Icons.Rounded.GraphicEq
     AppTheme.MIDNIGHT_VINYL -> Icons.Rounded.NightsStay
+    AppTheme.KYOTO_SAKURA -> Icons.Rounded.FilterVintage
+    AppTheme.MORNING_MIST -> Icons.Rounded.WaterDrop
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -112,91 +127,106 @@ fun ThemePickerSheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
                 .navigationBarsPadding()
                 .padding(horizontal = 18.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Text(
-                text = "界面风格",
+                text = "界面风格（12 套）",
                 fontSize = 20.sp,
                 fontWeight = FontWeight.Bold,
                 color = if (currentTheme.isDark) Color.White else Color(0xFF1D2B24)
             )
             Text(
-                text = "一键切换动态场景（也可单击首页右上角风格胶囊快速轮换）",
+                text = "含 4 套宫崎骏动画 + 4 套魔兽世界 + 4 套经典氛围，也可单击首页右上角风格胶囊快速轮换。",
                 fontSize = 12.sp,
                 color = if (currentTheme.isDark) Color(0xFFA0AEC0) else Color(0xFF5A6B62)
             )
 
-            AppTheme.entries.forEach { theme ->
-                val selected = theme == currentTheme
-                val cardBg = if (currentTheme.isDark) Color(0xFF1E2433) else Color(0xFFF3EFE4)
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(18.dp))
-                        .background(cardBg)
-                        .border(
-                            width = if (selected) 2.dp else 1.dp,
-                            color = if (selected) theme.accent else Color.Transparent,
-                            shape = RoundedCornerShape(18.dp)
-                        )
-                        .clickable {
-                            onSelect(theme)
-                            onDismiss()
-                        }
-                        .padding(14.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Box(
+            ThemeGroup.entries.forEach { group ->
+                Text(
+                    text = group.label,
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = currentTheme.accent,
+                    modifier = Modifier.padding(top = 4.dp)
+                )
+                AppTheme.entries.filter { it.group == group }.forEach { theme ->
+                    val selected = theme == currentTheme
+                    val cardBg = if (currentTheme.isDark) Color(0xFF1E2433) else Color(0xFFF3EFE4)
+                    Row(
                         modifier = Modifier
-                            .size(56.dp)
-                            .clip(RoundedCornerShape(15.dp))
-                            .background(Brush.linearGradient(theme.previewColors)),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            imageVector = theme.iconVector(),
-                            contentDescription = null,
-                            tint = Color.White,
-                            modifier = Modifier.size(28.dp)
-                        )
-                    }
-                    Spacer(modifier = Modifier.width(14.dp))
-                    Column(modifier = Modifier.weight(1f)) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(
-                                text = theme.displayName,
-                                fontSize = 16.sp,
-                                fontWeight = FontWeight.Bold,
-                                fontFamily = theme.titleFontFamily,
-                                color = if (currentTheme.isDark) Color.White else Color(0xFF1D2B24)
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(16.dp))
+                            .background(cardBg)
+                            .border(
+                                width = if (selected) 2.dp else 1.dp,
+                                color = if (selected) theme.accent else Color.Transparent,
+                                shape = RoundedCornerShape(16.dp)
                             )
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text(
-                                text = theme.shortTag,
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = theme.accent,
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(50))
-                                    .background(theme.accent.copy(alpha = 0.16f))
-                                    .padding(horizontal = 8.dp, vertical = 2.dp)
+                            .clickable {
+                                onSelect(theme)
+                                onDismiss()
+                            }
+                            .padding(12.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(52.dp)
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(Brush.linearGradient(theme.previewColors)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = theme.iconVector(),
+                                contentDescription = null,
+                                tint = Color.White,
+                                modifier = Modifier.size(24.dp)
                             )
                         }
-                        Spacer(modifier = Modifier.height(3.dp))
-                        Text(
-                            text = theme.subtitle,
-                            fontSize = 12.sp,
-                            color = if (currentTheme.isDark) Color(0xFFA0AEC0) else Color(0xFF5A6B62)
+                        Spacer(modifier = Modifier.width(12.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(
+                                    text = theme.displayName,
+                                    fontSize = 15.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    fontFamily = theme.titleFontFamily,
+                                    color = if (currentTheme.isDark) Color.White else Color(0xFF1D2B24),
+                                    maxLines = 1,
+                                    softWrap = false
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text(
+                                    text = theme.shortTag,
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = theme.accent,
+                                    maxLines = 1,
+                                    softWrap = false,
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(50))
+                                        .background(theme.accent.copy(alpha = 0.16f))
+                                        .padding(horizontal = 7.dp, vertical = 2.dp)
+                                )
+                            }
+                            Spacer(modifier = Modifier.height(3.dp))
+                            Text(
+                                text = theme.subtitle,
+                                fontSize = 12.sp,
+                                color = if (currentTheme.isDark) Color(0xFFA0AEC0) else Color(0xFF5A6B62),
+                                maxLines = 1
+                            )
+                        }
+                        Icon(
+                            imageVector = if (selected) Icons.Rounded.CheckCircle else Icons.Rounded.RadioButtonUnchecked,
+                            contentDescription = null,
+                            tint = if (selected) theme.accent else Color.Gray.copy(alpha = 0.5f),
+                            modifier = Modifier.size(22.dp)
                         )
                     }
-                    Icon(
-                        imageVector = if (selected) Icons.Rounded.CheckCircle else Icons.Rounded.RadioButtonUnchecked,
-                        contentDescription = null,
-                        tint = if (selected) theme.accent else Color.Gray.copy(alpha = 0.5f),
-                        modifier = Modifier.size(24.dp)
-                    )
                 }
             }
             Spacer(modifier = Modifier.height(10.dp))

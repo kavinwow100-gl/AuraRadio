@@ -97,7 +97,7 @@ struct MiniPlayerBar: View {
         .background(
             RoundedRectangle(cornerRadius: 20, style: .continuous)
                 .fill(theme.activeCardBackground)
-                .shadow(color: Color.black.opacity(theme == .ghibli ? 0.12 : 0.35), radius: 14, y: 6)
+                .shadow(color: Color.black.opacity(theme.preferredColorScheme == .light ? 0.12 : 0.35), radius: 14, y: 6)
         )
         .overlay(
             RoundedRectangle(cornerRadius: 20, style: .continuous)

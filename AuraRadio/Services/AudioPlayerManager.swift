@@ -76,6 +76,11 @@ final class AudioPlayerManager: NSObject, ObservableObject {
     private var metadataOutput: AVPlayerItemMetadataOutput?
     private var stallObserver: NSObjectProtocol?
     private var failedToEndObserver: NSObjectProtocol?
+    private var localEndObserver: NSObjectProtocol?
+    private var localFallbackUsingAVPlayer: Bool = false
+
+    private let lastStationKey = "auraradio.lastPlayedStationID.v1"
+    private var hasRestoredLastStation = false
 
     private var stationQueue: [RadioStation] = []
     private var radioHistory: [RadioStation] = []
@@ -123,6 +128,17 @@ final class AudioPlayerManager: NSObject, ObservableObject {
     func attach(repository: StationRepository, localMusicManager: LocalMusicManager) {
         self.repository = repository
         self.localMusicManager = localMusicManager
+
+        if !hasRestoredLastStation && source == .none {
+            hasRestoredLastStation = true
+            if let savedID = UserDefaults.standard.string(forKey: lastStationKey),
+               let lastStation = repository.station(byID: savedID) {
+                stationQueue = repository.allStations
+                source = .radio(lastStation)
+                state = .paused
+                updateNowPlayingInfo()
+            }
+        }
     }
 
     // MARK: - Derived Info
@@ -137,7 +153,7 @@ final class AudioPlayerManager: NSObject, ObservableObject {
 
     var currentSubtitle: String {
         switch source {
-        case .none: return "全球 1850+ 电台 · 支持离线 MP3/FLAC"
+        case .none: return "全球 2800+ 电台 · 支持多格式本地音频"
         case .radio(let station):
             if let live = liveStreamTitle, !live.isEmpty {
                 return "\(station.category) · \(live)"
@@ -203,6 +219,7 @@ final class AudioPlayerManager: NSObject, ObservableObject {
         retryCount = 0
 
         repository?.recordRecent(station)
+        UserDefaults.standard.set(station.id, forKey: lastStationKey)
         configureAudioSession(activate: true)
         soundFX.setFadeVolume(1.0)
         soundFX.ensureEngineState()
@@ -249,6 +266,7 @@ final class AudioPlayerManager: NSObject, ObservableObject {
         }
 
         stopRadioInternal()
+        localFallbackUsingAVPlayer = false
         source = .local(track)
         liveStreamTitle = nil
         configureAudioSession(activate: true)
@@ -266,7 +284,25 @@ final class AudioPlayerManager: NSObject, ObservableObject {
             startProgressTimer()
             updateNowPlayingInfo()
         } catch {
-            state = .failed("解码失败：\(error.localizedDescription)")
+            // Fallback to AVPlayer for containers AVAudioFile cannot open directly (e.g. MP4/M4B/3GP/AMR/M4R)
+            soundFX.stopLocalPlayback(keepEngineIfAmbient: true)
+            let item = AVPlayerItem(url: fileURL)
+            let player = AVPlayer(playerItem: item)
+            player.volume = 1.0
+            avPlayer = player
+            localFallbackUsingAVPlayer = true
+            localEndObserver = NotificationCenter.default.addObserver(
+                forName: .AVPlayerItemDidPlayToEndTime,
+                object: item,
+                queue: .main
+            ) { [weak self] _ in
+                self?.handleLocalTrackFinished()
+            }
+            duration = track.duration
+            currentTime = 0
+            state = .playing
+            player.play()
+            startProgressTimer()
             updateNowPlayingInfo()
         }
     }
@@ -274,7 +310,12 @@ final class AudioPlayerManager: NSObject, ObservableObject {
     func seekLocal(to seconds: TimeInterval) {
         guard isPlayingLocal else { return }
         currentTime = max(0, min(duration, seconds))
-        soundFX.seekLocal(to: currentTime)
+        if localFallbackUsingAVPlayer {
+            let cm = CMTime(seconds: currentTime, preferredTimescale: 600)
+            avPlayer?.seek(to: cm)
+        } else {
+            soundFX.seekLocal(to: currentTime)
+        }
         updateNowPlayingInfo()
     }
 
@@ -297,6 +338,8 @@ final class AudioPlayerManager: NSObject, ObservableObject {
                 avPlayer?.pause()
                 state = .paused
                 updateNowPlayingInfo()
+            } else if avPlayer == nil {
+                playStation(station, in: stationQueue, recordHistory: false)
             } else if case .failed = state {
                 playStation(station, in: stationQueue)
             } else {
@@ -309,14 +352,23 @@ final class AudioPlayerManager: NSObject, ObservableObject {
             }
         case .local:
             if state == .playing {
-                soundFX.pauseLocal()
+                if localFallbackUsingAVPlayer {
+                    avPlayer?.pause()
+                } else {
+                    soundFX.pauseLocal()
+                }
                 stopProgressTimer()
                 state = .paused
                 updateNowPlayingInfo()
             } else {
                 configureAudioSession(activate: true)
+                avPlayer?.volume = 1.0
                 soundFX.setFadeVolume(1.0)
-                soundFX.resumeLocal()
+                if localFallbackUsingAVPlayer {
+                    avPlayer?.play()
+                } else {
+                    soundFX.resumeLocal()
+                }
                 startProgressTimer()
                 state = .playing
                 updateNowPlayingInfo()
@@ -333,7 +385,11 @@ final class AudioPlayerManager: NSObject, ObservableObject {
             state = .paused
             updateNowPlayingInfo()
         case .local:
-            soundFX.pauseLocal()
+            if localFallbackUsingAVPlayer {
+                avPlayer?.pause()
+            } else {
+                soundFX.pauseLocal()
+            }
             stopProgressTimer()
             state = .paused
             updateNowPlayingInfo()
@@ -484,6 +540,15 @@ final class AudioPlayerManager: NSObject, ObservableObject {
     }
 
     private func stopLocalInternal() {
+        if localFallbackUsingAVPlayer {
+            avPlayer?.pause()
+            avPlayer = nil
+            localFallbackUsingAVPlayer = false
+        }
+        if let obs = localEndObserver {
+            NotificationCenter.default.removeObserver(obs)
+            localEndObserver = nil
+        }
         soundFX.stopLocalPlayback(keepEngineIfAmbient: true)
     }
 
@@ -491,9 +556,18 @@ final class AudioPlayerManager: NSObject, ObservableObject {
         stopProgressTimer()
         let timer = Timer.scheduledTimer(withTimeInterval: 0.4, repeats: true) { [weak self] _ in
             guard let self = self, self.isPlayingLocal, self.state == .playing else { return }
-            self.currentTime = self.soundFX.currentLocalTime
-            if self.duration <= 0 {
-                self.duration = self.soundFX.currentLocalDuration
+            if self.localFallbackUsingAVPlayer, let p = self.avPlayer {
+                let sec = CMTimeGetSeconds(p.currentTime())
+                if sec.isFinite && sec >= 0 { self.currentTime = sec }
+                if let itemDur = p.currentItem?.duration, itemDur.isValid && !itemDur.isIndefinite {
+                    let durSec = CMTimeGetSeconds(itemDur)
+                    if durSec.isFinite && durSec > 0 { self.duration = durSec }
+                }
+            } else {
+                self.currentTime = self.soundFX.currentLocalTime
+                if self.duration <= 0 {
+                    self.duration = self.soundFX.currentLocalDuration
+                }
             }
         }
         RunLoop.main.add(timer, forMode: .common)

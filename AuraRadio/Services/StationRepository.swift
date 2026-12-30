@@ -59,12 +59,40 @@ final class StationRepository: ObservableObject {
         UserDefaults.standard.set(recentIDs, forKey: recentsKey)
     }
 
-    func stations(for categoryKey: String, searchText: String) -> [RadioStation] {
+    func station(byID id: String) -> RadioStation? {
+        guard !removedStationIDs.contains(id) else { return nil }
+        return stationMap[id]
+    }
+
+    func countries(for categoryKey: String) -> [CountryFilterOption] {
         let base: [RadioStation]
         if categoryKey == Self.allCategoryKey {
             base = allStations
         } else {
             base = categories.first(where: { $0.name == categoryKey })?.stations ?? []
+        }
+        var counts: [String: Int] = [:]
+        for st in base {
+            counts[st.countryCode, default: 0] += 1
+        }
+        return counts
+            .map { CountryFilterOption(code: $0.key, count: $0.value) }
+            .sorted { a, b in
+                if a.count != b.count { return a.count > b.count }
+                return a.code < b.code
+            }
+    }
+
+    func stations(for categoryKey: String, countryCode: String? = nil, searchText: String) -> [RadioStation] {
+        var base: [RadioStation]
+        if categoryKey == Self.allCategoryKey {
+            base = allStations
+        } else {
+            base = categories.first(where: { $0.name == categoryKey })?.stations ?? []
+        }
+
+        if let cc = countryCode, !cc.isEmpty {
+            base = base.filter { $0.countryCode == cc }
         }
 
         let trimmed = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -72,7 +100,9 @@ final class StationRepository: ObservableObject {
 
         return base.filter { station in
             station.name.localizedCaseInsensitiveContains(trimmed) ||
-            station.category.localizedCaseInsensitiveContains(trimmed)
+            station.category.localizedCaseInsensitiveContains(trimmed) ||
+            station.countryLabel.localizedCaseInsensitiveContains(trimmed) ||
+            station.countryCode.localizedCaseInsensitiveContains(trimmed)
         }
     }
 
@@ -153,11 +183,13 @@ final class StationRepository: ObservableObject {
                     let uniqueID = "\(rawCat.name)|\(raw.name)|\(trimmedURL)|\(catIdx)-\(stIdx)"
                     let isHTTPS = raw.https ?? trimmedURL.lowercased().hasPrefix("https://")
                     let isHLS = raw.hls ?? trimmedURL.lowercased().contains(".m3u8")
+                    let countryCode = (raw.country?.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()).flatMap { $0.isEmpty ? nil : $0 } ?? "CN"
                     let station = RadioStation(
                         id: uniqueID,
                         name: raw.name,
                         urlString: trimmedURL,
                         category: rawCat.name,
+                        countryCode: countryCode,
                         isHTTPS: isHTTPS,
                         isHLS: isHLS
                     )

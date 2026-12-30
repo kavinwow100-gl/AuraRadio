@@ -40,10 +40,12 @@ struct ContentView: View {
     @EnvironmentObject var themeManager: ThemeManager
 
     @State private var selectedTab: RootTab = .radio
+    @State private var selectedCategoryKey: String = StationRepository.allCategoryKey
     @State private var showNowPlaying = false
     @State private var showThemePicker = false
     @State private var showSleepTimer = false
     @State private var showEqualizer = false
+    @State private var showScanner = false
 
     private var theme: AppTheme { themeManager.current }
 
@@ -57,7 +59,7 @@ struct ContentView: View {
                 Group {
                     switch selectedTab {
                     case .radio:
-                        RadioListView()
+                        RadioListView(selectedCategoryKey: $selectedCategoryKey)
                     case .favorites:
                         FavoritesView()
                     case .localMusic:
@@ -98,34 +100,40 @@ struct ContentView: View {
                 .environmentObject(player)
                 .environmentObject(themeManager)
         }
+        .sheet(isPresented: $showScanner) {
+            StationScannerSheet(currentCategoryKey: selectedCategoryKey)
+                .environmentObject(repository)
+                .environmentObject(player)
+                .environmentObject(themeManager)
+        }
     }
 
     private var topHeaderBar: some View {
-        HStack(spacing: 8) {
+        HStack(spacing: 6) {
             VStack(alignment: .leading, spacing: 2) {
                 Text("风听电台")
-                    .font(.system(size: 21, weight: .bold, design: .rounded))
+                    .font(.system(size: 20, weight: .bold, design: .rounded))
                     .foregroundColor(theme.primaryText)
                     .lineLimit(1)
                     .fixedSize(horizontal: true, vertical: false)
 
                 Text(theme.subtitle)
-                    .font(.caption2)
+                    .font(.system(size: 10))
                     .foregroundColor(theme.secondaryText)
                     .lineLimit(1)
             }
             .layoutPriority(1)
 
-            Spacer(minLength: 6)
+            Spacer(minLength: 4)
 
             // Sound FX quick button
             Button {
                 showEqualizer = true
             } label: {
                 Image(systemName: "slider.vertical.3")
-                    .font(.subheadline.weight(.semibold))
+                    .font(.caption.weight(.semibold))
                     .foregroundColor(player.soundFX.ambientMode != .off ? .white : theme.primaryText)
-                    .frame(width: 34, height: 34)
+                    .frame(width: 32, height: 32)
                     .background(player.soundFX.ambientMode != .off ? theme.accent : theme.cardBackground)
                     .clipShape(Circle())
                     .overlay(Circle().stroke(theme.cardBorder, lineWidth: 1))
@@ -136,36 +144,52 @@ struct ContentView: View {
             Button {
                 showSleepTimer = true
             } label: {
-                HStack(spacing: 4) {
+                HStack(spacing: 3) {
                     Image(systemName: "moon.zzz.fill")
                         .font(.caption.weight(.semibold))
                     if player.isSleepTimerActive {
                         Text(player.formattedSleepRemaining)
-                            .font(.system(size: 11, weight: .bold, design: .monospaced))
+                            .font(.system(size: 10, weight: .bold, design: .monospaced))
                             .lineLimit(1)
                     }
                 }
                 .fixedSize(horizontal: true, vertical: false)
                 .foregroundColor(player.isSleepTimerActive ? .white : theme.primaryText)
-                .padding(.horizontal, player.isSleepTimerActive ? 9 : 0)
-                .frame(minWidth: 34, minHeight: 34)
+                .padding(.horizontal, player.isSleepTimerActive ? 7 : 0)
+                .frame(minWidth: 32, minHeight: 32)
                 .background(player.isSleepTimerActive ? theme.accent : theme.cardBackground)
                 .clipShape(Capsule())
                 .overlay(Capsule().stroke(theme.cardBorder, lineWidth: 1))
             }
             .buttonStyle(.plain)
 
-            // One-tap Theme Switcher pill (Tap = instant cycle, Long Press = full theme picker)
-            HStack(spacing: 5) {
-                Image(systemName: theme.iconName)
-                    .font(.caption.weight(.bold))
-                Text(theme.displayName)
+            // Station Scanner quick button (right beside Sleep Timer)
+            Button {
+                showScanner = true
+                UIImpactFeedbackGenerator(style: .light).impactOccurred()
+            } label: {
+                Image(systemName: "stethoscope")
                     .font(.caption.weight(.semibold))
+                    .foregroundColor(theme.primaryText)
+                    .frame(width: 32, height: 32)
+                    .background(theme.cardBackground)
+                    .clipShape(Circle())
+                    .overlay(Circle().stroke(theme.cardBorder, lineWidth: 1))
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("电台扫描与清理")
+
+            // One-tap Theme Switcher pill (Tap = instant cycle, Long Press = full 12-theme picker)
+            HStack(spacing: 4) {
+                Image(systemName: theme.iconName)
+                    .font(.system(size: 11, weight: .bold))
+                Text(theme.displayName)
+                    .font(.system(size: 11, weight: .semibold))
                     .lineLimit(1)
             }
             .fixedSize(horizontal: true, vertical: false)
-            .padding(.horizontal, 10)
-            .frame(height: 34)
+            .padding(.horizontal, 9)
+            .frame(height: 32)
             .background(theme.accent)
             .foregroundColor(.white)
             .clipShape(Capsule())
