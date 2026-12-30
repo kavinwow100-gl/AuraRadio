@@ -21,6 +21,7 @@ workflows:
 
       - name: Build unsigned Release .app for iPhone (iOS)
         script: |
+          set -o pipefail
           xcodebuild \
             -project AuraRadio.xcodeproj \
             -scheme AuraRadio \
@@ -31,7 +32,13 @@ workflows:
             CODE_SIGN_IDENTITY="" \
             CODE_SIGNING_REQUIRED=NO \
             CODE_SIGNING_ALLOWED=NO \
-            clean build
+            clean build 2>&1 | tee /tmp/xcodebuild.log || {
+              echo ""
+              echo "========== ❌ EXACT ERROR SUMMARY =========="
+              grep -E "error:|fatal error:" /tmp/xcodebuild.log | sort -u | head -n 40
+              echo "============================================"
+              exit 65
+            }
 
       - name: Package AuraRadio-iOS.ipa
         script: |

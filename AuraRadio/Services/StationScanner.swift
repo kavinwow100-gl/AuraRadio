@@ -1,4 +1,5 @@
 import Foundation
+import Combine
 
 struct StationScanFailure: Identifiable, Hashable {
     let station: RadioStation

@@ -1,4 +1,5 @@
 import Foundation
+import Combine
 import AVFoundation
 
 enum EQPreset: String, CaseIterable, Identifiable, Codable {
